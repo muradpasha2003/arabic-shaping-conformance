@@ -1,0 +1,314 @@
+{
+  "about": "Arabic shaping conformance vectors. Each expected value is derived from a Unicode rule, not from any implementation's output. See README.md for the rules cited and for the disputed cases.",
+  "unicode_version": "18.0.0",
+  "vectors": [
+    {
+      "id": "base-001",
+      "category": "baseline",
+      "input": "0628",
+      "expected": "FE8F",
+      "status": "agreed",
+      "rule": "U+0628 BEH has joining type D and nothing joins it on either side, so it takes its isolated form U+FE8F (UnicodeData.txt <isolated> decomposition)."
+    },
+    {
+      "id": "base-002",
+      "category": "baseline",
+      "input": "0627",
+      "expected": "FE8D",
+      "status": "agreed",
+      "rule": "U+0627 ALEF has joining type R and nothing precedes it, so it is isolated: U+FE8D."
+    },
+    {
+      "id": "base-003",
+      "category": "baseline",
+      "input": "0644",
+      "expected": "FEDD",
+      "status": "agreed",
+      "rule": "U+0644 LAM isolated form is U+FEDD (U+FEDF is its initial form)."
+    },
+    {
+      "id": "join-001",
+      "category": "joining",
+      "input": "0628 0628",
+      "expected": "FE91 FE90",
+      "status": "agreed",
+      "rule": "Two dual-joining letters: the first takes its initial form U+FE91, the second its final form U+FE90."
+    },
+    {
+      "id": "join-002",
+      "category": "joining",
+      "input": "0628 0627",
+      "expected": "FE91 FE8E",
+      "status": "agreed",
+      "rule": "BEH is D and joins forward, so it is initial U+FE91; ALEF is R and joins backward only, so it is final U+FE8E."
+    },
+    {
+      "id": "join-003",
+      "category": "joining",
+      "input": "0627 0628",
+      "expected": "FE8D FE8F",
+      "status": "agreed",
+      "rule": "ALEF is R: it joins only to a preceding letter and there is none, so it stays isolated U+FE8D and cannot carry a join forward to BEH, which is therefore isolated too."
+    },
+    {
+      "id": "join-004",
+      "category": "joining",
+      "input": "0628 0627 0628",
+      "expected": "FE91 FE8E FE8F",
+      "status": "agreed",
+      "rule": "Initial BEH, final ALEF, then an isolated BEH because the ALEF before it does not join forward."
+    },
+    {
+      "id": "join-005",
+      "category": "joining",
+      "input": "0645 0631 062D 0628 0627",
+      "expected": "FEE3 FEAE FEA3 FE92 FE8E",
+      "status": "agreed",
+      "rule": "MEEM initial U+FEE3; REH final U+FEAE (REH is R, it joins backward only); HAH initial U+FEA3 because it cannot join backward to the REH but does join forward; BEH medial U+FE92; ALEF final U+FE8E."
+    },
+    {
+      "id": "zwnj-001",
+      "category": "zwnj-zwj",
+      "input": "0628 200C 0628",
+      "expected": "FE8F 200C FE8F",
+      "status": "agreed",
+      "rule": "U+200C ZERO WIDTH NON-JOINER has joining type U in DerivedJoiningType.txt, so both BEHs are isolated and the ZWNJ is passed through."
+    },
+    {
+      "id": "zwnj-002",
+      "category": "zwnj-zwj",
+      "input": "0644 200C 0627",
+      "expected": "FEDD 200C FE8D",
+      "status": "agreed",
+      "rule": "A ZWNJ between LAM and ALEF prevents the mandatory lam-alef ligature; both letters are isolated."
+    },
+    {
+      "id": "zwj-001",
+      "category": "zwnj-zwj",
+      "input": "0628 200D 0628",
+      "expected": "FE91 200D FE90",
+      "status": "agreed",
+      "rule": "U+200D ZERO WIDTH JOINER has joining type C (join-causing), so the BEHs on either side join through it: initial U+FE91 and final U+FE90.",
+      "accept": [
+        "FE91 FE90"
+      ],
+      "note": "Dropping the invisible U+200D is accepted for a display string; emitting the two BEHs unjoined is not."
+    },
+    {
+      "id": "zwj-002",
+      "category": "zwnj-zwj",
+      "input": "0628 200D",
+      "expected": "FE91 200D",
+      "status": "agreed",
+      "rule": "A trailing ZWJ is join-causing, so the BEH before it is initial U+FE91 even though nothing follows.",
+      "accept": [
+        "FE91"
+      ],
+      "note": "Dropping the invisible U+200D is accepted; leaving the BEH isolated is not."
+    },
+    {
+      "id": "lig-001",
+      "category": "ligature",
+      "input": "0644 0627",
+      "expected": "FEFB",
+      "status": "agreed",
+      "rule": "LAM followed by ALEF is a mandatory ligature: the isolated form is U+FEFB (UnicodeData.txt decomposition of U+FEFB is <isolated> 0644 0627)."
+    },
+    {
+      "id": "lig-002",
+      "category": "ligature",
+      "input": "0628 0644 0627",
+      "expected": "FE91 FEFC",
+      "status": "agreed",
+      "rule": "The lam-alef pair takes its final form U+FEFC after a joining letter, and BEH before it is initial U+FE91."
+    },
+    {
+      "id": "lig-003",
+      "category": "ligature",
+      "input": "0644 0627 0628",
+      "expected": "FEFB FE8F",
+      "status": "agreed",
+      "rule": "The isolated lam-alef U+FEFB ends in ALEF, which is R and does not join forward, so the BEH after it is isolated U+FE8F."
+    },
+    {
+      "id": "lig-004",
+      "category": "ligature",
+      "input": "0644 064E 0627",
+      "expected": "FEFB 064E",
+      "status": "disputed",
+      "disputed": {
+        "position_a": "FEFB 064E - FATHA is joining type T (transparent), so it does not separate LAM from ALEF and the mandatory ligature still forms; the mark is emitted with it.",
+        "position_b": "FEDF 064E FE8D - the pair is not adjacent in the code stream, so no ligature is formed and each letter keeps its own form.",
+        "note": "Kept disputed on purpose. DerivedJoiningType.txt makes U+064E transparent, which supports position A, but the mark's visual placement on a ligature is not specified by the joining data, and implementations differ."
+      },
+      "rule": "DerivedJoiningType.txt: U+064E is T (transparent); UnicodeData.txt: U+FEFB is the isolated LAM+ALEF ligature.",
+      "accept": [
+        "FEDF 064E FE8D"
+      ]
+    },
+    {
+      "id": "tatweel-001",
+      "category": "tatweel",
+      "input": "0628 0640 0628",
+      "expected": "FE91 0640 FE90",
+      "status": "agreed",
+      "rule": "U+0640 ARABIC TATWEEL has joining type C, so it carries the join: initial BEH, tatweel itself unchanged, final BEH."
+    },
+    {
+      "id": "tatweel-002",
+      "category": "tatweel",
+      "input": "0640",
+      "expected": "0640",
+      "status": "agreed",
+      "rule": "A lone tatweel has no presentation form; it is passed through unchanged."
+    },
+    {
+      "id": "maksura-001",
+      "category": "alef-maksura",
+      "input": "0628 0649",
+      "expected": "FE91 FEF0",
+      "status": "agreed",
+      "rule": "U+0649 ALEF MAKSURA has isolated form U+FEEF and final form U+FEF0; after a joining BEH it takes the final form U+FEF0, which is the pair engines get wrong when they confuse it with the isolated form."
+    },
+    {
+      "id": "maksura-002",
+      "category": "alef-maksura",
+      "input": "0628 064A",
+      "expected": "FE91 FEF2",
+      "status": "agreed",
+      "rule": "U+064A YEH after a joining letter takes its final form U+FEF2. This is the pair that catches engines confusing YEH with ALEF MAKSURA."
+    },
+    {
+      "id": "hamza-001",
+      "category": "hamza",
+      "input": "0623",
+      "expected": "FE83",
+      "status": "agreed",
+      "rule": "U+0623 ALEF WITH HAMZA ABOVE isolated form is U+FE83."
+    },
+    {
+      "id": "hamza-002",
+      "category": "hamza",
+      "input": "0628 0623",
+      "expected": "FE91 FE84",
+      "status": "agreed",
+      "rule": "U+0623 is R: after a joining letter it takes its final form U+FE84."
+    },
+    {
+      "id": "hamza-003",
+      "category": "hamza",
+      "input": "0621",
+      "expected": "FE80",
+      "status": "agreed",
+      "rule": "U+0621 HAMZA has joining type U and its isolated form U+FE80."
+    },
+    {
+      "id": "hamza-004",
+      "category": "hamza",
+      "input": "0628 0621",
+      "expected": "FE8F FE80",
+      "status": "agreed",
+      "rule": "HAMZA is non-joining (type U), so it does not connect to the BEH before it and both letters are isolated."
+    },
+    {
+      "id": "digits-001",
+      "category": "digits",
+      "input": "0628 0661",
+      "expected": "FE8F 0661",
+      "status": "agreed",
+      "rule": "Arabic-Indic digits U+0660..U+0669 have joining type U, so they do not join and the BEH before one is isolated."
+    },
+    {
+      "id": "digits-002",
+      "category": "digits",
+      "input": "0628 0628 0661",
+      "expected": "FE91 FE90 0661",
+      "status": "agreed",
+      "rule": "The two BEHs join each other, and the digit that follows is untouched and breaks nothing it did not touch."
+    },
+    {
+      "id": "digits-003",
+      "category": "digits",
+      "input": "0661 0662 0663",
+      "expected": "0661 0662 0663",
+      "status": "agreed",
+      "rule": "Digits are passed through unchanged; shaping does not reorder or substitute them."
+    },
+    {
+      "id": "marks-001",
+      "category": "marks",
+      "input": "0628 064E 0628",
+      "expected": "FE91 064E FE90",
+      "status": "agreed",
+      "rule": "U+064E ARABIC FATHA has joining type T (transparent): it does not break the join between the two BEHs."
+    },
+    {
+      "id": "marks-002",
+      "category": "marks",
+      "input": "0628 064E",
+      "expected": "FE8F 064E",
+      "status": "agreed",
+      "rule": "A mark after a letter changes nothing about that letter's form; it is emitted after it."
+    },
+    {
+      "id": "marks-003",
+      "category": "marks",
+      "input": "0628 0651 064E",
+      "expected": "FE8F 0651 064E",
+      "status": "agreed",
+      "rule": "Several transparent marks in sequence keep their own order and do not alter the base letter."
+    },
+    {
+      "id": "marks-004",
+      "category": "marks",
+      "input": "0628 064E 0628 064E 0628",
+      "expected": "FE91 064E FE92 064E FE90",
+      "status": "agreed",
+      "rule": "Three BEHs with marks between them: initial, medial (U+FE92), final. The marks stay in place and the join runs through them."
+    },
+    {
+      "id": "bidi-001",
+      "category": "bidi",
+      "input": "0645 0631 062D 0628 0627",
+      "base": "rtl",
+      "expected": "FE8E FE92 FEA3 FEAE FEE3",
+      "status": "agreed",
+      "rule": "Shaped logical order is FEE3 FEAE FEA3 FE92 FE8E; UAX #9 rule L2 reverses the single level-1 run, giving the visual order above."
+    },
+    {
+      "id": "bidi-002",
+      "category": "bidi",
+      "input": "0645 0631 062D 0628 0627 0020 0031 0032 0033",
+      "base": "rtl",
+      "expected": "0031 0032 0033 0020 FE8E FE92 FEA3 FEAE FEE3",
+      "status": "agreed",
+      "rule": "European digits form a level-2 run inside the RTL paragraph: they keep their own left-to-right order and are placed at the left end after L2 reordering."
+    },
+    {
+      "id": "bidi-003",
+      "category": "bidi",
+      "input": "0645 0631 062D 0628 0627 0020 0045 0053 0050 0033 0032",
+      "base": "rtl",
+      "expected": "0045 0053 0050 0033 0032 0020 FE8E FE92 FEA3 FEAE FEE3",
+      "status": "agreed",
+      "rule": "An embedded Latin word plus digits is one level-2 run: it reads left to right and sits at the left end of the line."
+    },
+    {
+      "id": "bidi-004",
+      "category": "bidi",
+      "input": "0061 0062 0063 0020 0645 0631 062D 0628 0627",
+      "base": "ltr",
+      "expected": "0061 0062 0063 0020 FE8E FE92 FEA3 FEAE FEE3",
+      "status": "agreed",
+      "rule": "In a left-to-right paragraph the Latin run stays first and the Arabic run keeps its own right-to-left order."
+    },
+    {
+      "id": "maksura-003",
+      "category": "alef-maksura",
+      "input": "0649",
+      "expected": "FEEF",
+      "status": "agreed",
+      "rule": "A lone U+0649 ALEF MAKSURA takes its isolated form U+FEEF."
+    }
+  ]
+}
