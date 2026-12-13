@@ -25,8 +25,11 @@ node run.mjs --adapter "adapters/harf/harf_adapter"
 
 # a second, unrelated implementation
 pip install arabic-reshaper python-bidi
-node run.mjs --adapter "adapters/arabic_reshaper/adapter.py"
+node run.mjs --adapter "python3 adapters/arabic_reshaper/adapter.py"
 ```
+
+Files arrive from the GitHub web editor without the executable bit, so run the Python
+adapter through `python3` as shown; the C adapter is built, so it runs directly.
 
 `run.mjs` prints a per-category pass count, the failures with the expected and actual code points,
 and the rule behind each failing vector. `--json` gives the same as machine-readable output.
