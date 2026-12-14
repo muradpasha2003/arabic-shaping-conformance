@@ -137,23 +137,20 @@ jobs:
             gh label create weekly-failure --color B60205 \
               --description "A scheduled conformance run failed" || true
           fi
-          # which job and step failed is available immediately; the raw log is
-          # not, so poll for it rather than reporting "still in progress"
-          where=$(gh run view "$RUN_ID" --json jobs --jq '[.jobs[] | select(.conclusion == "failure") | .name + ": " + ([.steps[] | select(.conclusion == "failure") | .name] | join(", "))] | join("; ")' 2>/dev/null || true)
+          # The whole run cannot finish while this job runs, so `--log-failed`
+          # refuses. The failed job itself has finished, and its log is readable.
+          jobs_json=$(gh run view "$RUN_ID" --json jobs 2>/dev/null || echo '{"jobs":[]}')
+          where=$(printf '%s' "$jobs_json" | jq -r '[.jobs[] | select(.conclusion == "failure") | .name + ": " + ([.steps[] | select(.conclusion == "failure") | .name] | join(", "))] | join("; ")' 2>/dev/null || true)
+          failed_job=$(printf '%s' "$jobs_json" | jq -r '[.jobs[] | select(.conclusion == "failure")][0].databaseId // empty' 2>/dev/null || true)
           if [ -z "$where" ]; then
             where="the failed job was not named by the API; open the run to see it"
           fi
           failed=""
-          for i in 1 2 3 4 5 6; do
-            failed=$(gh run view "$RUN_ID" --log-failed 2>/dev/null | tail -40 || true)
-            case "$failed" in
-              *"still in progress"*) failed="" ;;
-            esac
-            [ -n "$failed" ] && break
-            sleep 10
-          done
+          if [ -n "$failed_job" ]; then
+            failed=$(gh api "repos/$GH_REPO/actions/jobs/$failed_job/logs" 2>/dev/null | tail -40 || true)
+          fi
           if [ -z "$failed" ]; then
-            failed="The failed-step log was not available yet; open the run to see it."
+            failed="The failed job's log was not readable; open the run to see it."
           fi
           body=$(printf 'The weekly conformance run failed (triggered by: %s).\n\nRun: %s\n\nFailed job and step: %s\n\nThe end of the failed step log:\n\n```\n%s\n```\n\nUntil a run passes, the page keeps showing the last successful run.\n' \
             "$EVENT" "$RUN_URL" "$where" "$failed")
