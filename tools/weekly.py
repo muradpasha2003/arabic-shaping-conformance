@@ -297,9 +297,7 @@ def measure(date, only="all"):
             version, how = resolve(entry, workdir)
             command = shape_command(entry, how, version)
             counts = run_vectors(command)
-            # the recorded command should read the same for anyone: the install
-            # directory is per-run, the package and version are not
-            command = command.replace(workdir, "<install-dir>")
+            command = portable(command, workdir)
             records.append({
                 "date": date, "kind": "shaping", "library": entry["id"],
                 "version": version, "command": command, "status": "tested",
@@ -413,15 +411,29 @@ def measure_census(date, limit=None, offset=0):
                                 "(tried convertArabic, reshape, shape, shapeArabic, shapeText, and class "
                                 "methods of the same names)")
             counts = run_vectors(command)
-            # the recorded command should read the same for anyone: the install
-            # directory is per-run, the package and version are not
-            command = command.replace(workdir, "<install-dir>")
+            command = portable(command, workdir)
             if counts["unsupported"] == counts["total"]:
                 raise NotTested("installed, but every vector came back UNSUPPORTED")
-            records.append({"date": date, "kind": "shaping", "library": c["name"],
-                            "registry": c["registry"], "version": version, "entry": entry,
-                            "command": command, "status": "tested", "census": True,
-                            "homepage": c.get("homepage") or "", **counts})
+            record = {"date": date, "kind": "shaping", "library": c["name"],
+                      "registry": c["registry"], "version": version, "entry": entry,
+                      "command": command, "status": "tested", "census": True,
+                      "homepage": c.get("homepage") or "", **counts}
+            previous = [r for r in load_history()
+                        if r.get("census") and r.get("library") == c["name"] and r["date"] < date]
+            if previous:
+                old = previous[-1]
+                changes = {}
+                if old.get("entry") != entry:
+                    changes["entry"] = [old.get("entry"), entry]
+                if old.get("version") != version:
+                    changes["version"] = [old.get("version"), version]
+                if old.get("status") != "tested":
+                    changes["status"] = [old.get("status"), "tested"]
+                if old.get("pass") is not None and old.get("pass") != counts["pass"]:
+                    changes["pass"] = [old.get("pass"), counts["pass"]]
+                if changes:
+                    record["changes"] = changes
+            records.append(record)
         except NotTested as exc:
             records.append({"date": date, "kind": "shaping", "library": c["name"],
                             "registry": c["registry"], "version": c.get("version"),
@@ -434,7 +446,40 @@ def measure_census(date, limit=None, offset=0):
                             "homepage": c.get("homepage") or ""})
         finally:
             shutil.rmtree(workdir, ignore_errors=True)
+
+    # A library that was in the census last time and is not in it now must not
+    # vanish: delisted, renamed, or its description stopped mentioning shaping.
+    seen = {r["library"] for r in records}
+    history = load_history()
+    latest_before = {}
+    for r in history:
+        if r.get("census") and r.get("kind") == "shaping" and r["date"] < date:
+            latest_before[r["library"]] = r
+    for library, old in sorted(latest_before.items()):
+        if library in seen:
+            continue
+        if any(c["name"] == library for c in candidates_all(data)):
+            continue
+        records.append({
+            "date": date, "kind": "shaping", "library": library,
+            "registry": old.get("registry"), "version": old.get("version"),
+            "status": "dropped", "census": True, "last_seen": old["date"],
+            "reason": ("was in the census on " + old["date"] + " and did not appear in this run's "
+                       "discovery: delisted, renamed, or its description no longer mentions shaping"),
+            "homepage": old.get("homepage") or "",
+        })
     return records
+
+
+def portable(command, workdir):
+    """The recorded command should read the same for anyone: the install directory
+    and the checkout path are per-machine, the package and version are not."""
+    command = command.replace(workdir, "<install-dir>")
+    return command.replace(ROOT + os.sep, "<repo>/")
+
+
+def candidates_all(data):
+    return [c for c in data["candidates"] if c["bucket"] == "shaping"]
 
 
 def load_history():
@@ -503,6 +548,40 @@ def render(rows):
                "they do not cover bracket pairing, explicit embedding controls, multiple paragraphs, or "
                "contextual forms outside the presentation forms block. See README.md.")
     out.append("")
+    # What moved since the last run, including anything that dropped out of the
+    # census. A package that disappears is a change, not an absence.
+    changes = []
+    for r in sorted([c for c in current if c.get("census")], key=lambda r: r["library"].lower()):
+        prev = previous(rows, r)
+        if r.get("status") == "dropped":
+            changes.append(f"**{r['library']}** was in the census on {prev['date'] if prev else 'an earlier run'} "
+                           f"and did not appear in this run: {(r.get('reason') or '').split(': ', 1)[-1]}.")
+            continue
+        if r.get("status") == "not_tested" and prev:
+            changes.append(f"**{r['library']}** was measured on {prev['date']} and could not be this time: "
+                           f"{r.get('reason')}.")
+            continue
+        if r.get("status") != "tested":
+            continue
+        if r.get("changes"):
+            bits = []
+            if "version" in r["changes"]:
+                bits.append(f"version {r['changes']['version'][0]} to {r['changes']['version'][1]}")
+            if "entry" in r["changes"]:
+                bits.append(f"entry point `{r['changes']['entry'][0]}` to `{r['changes']['entry'][1]}`")
+            if "pass" in r["changes"]:
+                bits.append(f"{r['changes']['pass'][0]} to {r['changes']['pass'][1]} passing")
+            if "status" in r["changes"]:
+                bits.append(f"was {r['changes']['status'][0]}, now measured")
+            changes.append(f"**{r['library']}**: " + ", ".join(bits) + ".")
+    out.append("## Changed since the last run")
+    out.append("")
+    if changes:
+        out.extend(f"- {c}" for c in changes)
+    else:
+        out.append("Nothing changed in the census: no version moved, no entry point moved, and nothing "
+                   "left the set. The first run after a change is what will say so.")
+    out.append("")
     out.append("## Shaping vectors")
     out.append("")
     out.append("| Library | Version | Pass | Fail | Unsupported | Moved since the last run | Tested |")
@@ -538,7 +617,8 @@ def render(rows):
             out.append(f"| {r['library']} | {r.get('registry','')} | `{r['version']}` | `{r.get('entry','')}` | "
                        f"{r['pass']}/{r['total']} | {r['fail']} | {r['unsupported']} | {r['date']} |")
         out.append("")
-    untested = [r for r in census if r.get("status") != "tested"]
+    untested = [r for r in census if r.get("status") not in ("tested", "dropped")]
+    dropped = [r for r in census if r.get("status") == "dropped"]
     if untested:
         out.append("### Installed but not measured")
         out.append("")
@@ -550,6 +630,19 @@ def render(rows):
         for r in sorted(untested, key=lambda r: r["library"].lower()):
             reason = (r.get("reason") or "").replace("|", "\\|")
             out.append("| %s | %s | %s |" % (r["library"], r.get("registry", ""), reason))
+        out.append("")
+    if dropped:
+        out.append("### No longer in the census")
+        out.append("")
+        out.append("These were measured on an earlier run and did not appear in this one. They stay on the page so "
+                   "that a package leaving the set is visible as a change.")
+        out.append("")
+        out.append("| Package | Registry | Last seen | Why it is gone |")
+        out.append("| --- | --- | --- | --- |")
+        for r in sorted(dropped, key=lambda r: r["library"].lower()):
+            prev = previous(rows, r)
+            out.append("| %s | %s | %s | %s |" % (r["library"], r.get("registry", ""),
+                                                  prev["date"] if prev else "", r.get("reason", "")))
         out.append("")
     bidi_census = [c for c in json.load(open(CENSUS, encoding="utf-8"))["candidates"] if c["bucket"] == "bidi"]
     if bidi_census:
@@ -602,6 +695,8 @@ def render(rows):
                 hit = next((r for r in rows if r["date"] == d and r["kind"] == kind and r["library"] == lib), None)
                 if hit is None:
                     cells.append("")
+                elif hit.get("status") == "dropped":
+                    cells.append("gone")
                 elif hit.get("status") != "tested":
                     cells.append("not tested")
                 elif kind == "shaping":

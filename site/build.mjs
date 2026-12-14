@@ -433,11 +433,33 @@ function readWeekly() {
     if (r.status === 'tested' && r.census && !r.entry) {
       problems.push(`${r.library} was measured by the census but the entry point it called is not recorded`);
     }
-    if (!['tested', 'not_tested', 'error'].includes(r.status)) {
+    if (!['tested', 'not_tested', 'error', 'dropped'].includes(r.status)) {
       problems.push(`${r.library} has an unknown status: ${r.status}`);
     }
     if (r.status !== 'tested' && !r.reason) {
       problems.push(`${r.library} is not tested and gives no reason`);
+    }
+    if (r.status === 'dropped' && !r.last_seen) {
+      problems.push(`${r.library} left the census but the row does not say when it was last measured`);
+    }
+  }
+  // A package that was in the census on an earlier run and has no row at all in
+  // the latest one has vanished from the page without anyone being told. The
+  // measurement run is supposed to write a "dropped" row instead; if it did not,
+  // refuse to publish rather than let the row disappear quietly.
+  const dates = [...new Set(records.map((r) => r.date))].sort();
+  const latestDate = dates[dates.length - 1];
+  if (latestDate) {
+    const inLatest = new Set(records.filter((r) => r.date === latestDate).map((r) => r.library));
+    const earlier = new Map();
+    for (const r of records) {
+      if (r.census && r.kind === 'shaping' && r.date < latestDate) earlier.set(r.library, r.date);
+    }
+    for (const [library, when] of earlier) {
+      if (!inLatest.has(library)) {
+        problems.push(`${library} was in the census on ${when} and has no row for ${latestDate}: ` +
+          'it vanished instead of being reported as dropped (run python3 tools/weekly.py)');
+      }
     }
   }
   if (problems.length) {
@@ -445,7 +467,6 @@ function readWeekly() {
     for (const p of problems) console.error('  - ' + p);
     process.exit(1);
   }
-  const dates = [...new Set(records.map((r) => r.date))].sort();
   // The page shows the counts, the terms and the bidi bucket. The full census
   // file (every candidate, every description) stays in the repo where it can be
   // read; shipping it to a phone would be two megabytes of nothing.

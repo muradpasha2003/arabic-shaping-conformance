@@ -5,6 +5,10 @@ Measured 2026-12-14. Every row was produced by `python3 tools/weekly.py` in a sc
 
 A pass here means the vectors passed, nothing more. They cover joining, ligatures, marks, tatweel, alef maksura, hamza forms, the Arabic-Indic digit boundary and one line of bidi; they do not cover bracket pairing, explicit embedding controls, multiple paragraphs, or contextual forms outside the presentation forms block. See README.md.
 
+## Changed since the last run
+
+Nothing changed in the census: no version moved, no entry point moved, and nothing left the set. The first run after a change is what will say so.
+
 ## Shaping vectors
 
 | Library | Version | Pass | Fail | Unsupported | Moved since the last run | Tested |

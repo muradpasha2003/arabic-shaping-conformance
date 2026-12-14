@@ -446,7 +446,8 @@ function renderWeekly() {
   const curated = rows.filter((r) => !r.census && r.kind === 'shaping');
   const bidi = rows.filter((r) => r.kind === 'bidi');
   const censusTested = rows.filter((r) => r.census && r.status === 'tested');
-  const censusUntested = rows.filter((r) => r.census && r.status !== 'tested');
+  const censusUntested = rows.filter((r) => r.census && r.status !== 'tested' && r.status !== 'dropped');
+  const censusDropped = rows.filter((r) => r.census && r.status === 'dropped');
   const bidiCensus = (w.census.candidates || []);
   const counts = w.census.counts || {};
   const out = [];
@@ -454,6 +455,23 @@ function renderWeekly() {
 
   out.push(`<p class="gen">Measured ${esc(w.latest)} by <code>python3 tools/weekly.py</code> in a scheduled GitHub Actions run, at whatever version each registry was serving that day. The same run writes <code>results/WEEKLY.md</code>, and this page reads it back.</p>`);
   out.push('<p>A pass here means the vectors passed, nothing more. They cover joining, ligatures, marks, tatweel, alef maksura, hamza forms, the Arabic-Indic digit boundary and one line of bidi. They do not cover bracket pairing, explicit embedding controls, multiple paragraphs, or contextual forms outside the presentation forms block.</p>');
+
+  const moved = rows.filter((r) => r.changes || r.status === 'dropped');
+  out.push('<h3>Changed since the last run</h3>');
+  if (moved.length) {
+    out.push('<ul class="notes">' + moved.map((r) => {
+      if (r.status === 'dropped') return `<li><strong>${esc(r.library)}</strong> left the census: ${esc(r.reason || '')}</li>`;
+      const c = r.changes || {};
+      const bits = [];
+      if (c.version) bits.push(`version <code>${esc(c.version[0])}</code> to <code>${esc(c.version[1])}</code>`);
+      if (c.entry) bits.push(`entry point <code>${esc(c.entry[0])}</code> to <code>${esc(c.entry[1])}</code>`);
+      if (c.pass) bits.push(`${c.pass[0]} to ${c.pass[1]} passing`);
+      if (c.status) bits.push(`was ${esc(c.status[0])}, now measured`);
+      return `<li><strong>${esc(r.library)}</strong>: ${bits.join(', ')}</li>`;
+    }).join('') + '</ul>');
+  } else {
+    out.push('<p class="gen">Nothing moved since the last run: no version changed, no entry point moved, and nothing left the set. A package that leaves the set stays on this page as a change, so an absence here is never silent.</p>');
+  }
 
   out.push('<h3>The implementations we configure ourselves</h3>');
   out.push(table(['Library', 'Version', 'Pass', 'Fail', 'Unsupported', 'Command'],
@@ -473,6 +491,12 @@ function renderWeekly() {
     out.push(table(['Package', 'Registry', 'What happened'],
       [...censusUntested].sort((a, b) => a.library.localeCompare(b.library)).map((r) => `<tr><td class="impl-cell">${esc(r.library)}</td><td>${esc(r.registry || '')}</td><td>${esc(r.reason || '')}</td></tr>`).join('')));
     out.push('</details>');
+  }
+  if (censusDropped.length) {
+    out.push('<h3>No longer in the census</h3>');
+    out.push(`<p>These were measured on an earlier run and did not appear in this one. They stay here, with the version that was last measured, so that a package leaving the set is a change you can see rather than a row that quietly went missing.</p>`);
+    out.push(table(['Package', 'Registry', 'Last measured', 'What happened'],
+      [...censusDropped].sort((a, b) => a.library.localeCompare(b.library)).map((r) => `<tr><td class="impl-cell">${esc(r.library)}</td><td>${esc(r.registry || '')}</td><td><code>${esc(r.last_seen || '')}</code>, <code>${esc(r.version || '')}</code></td><td>${esc(r.reason || '')}</td></tr>`).join('')));
   }
   if (bidiCensus.length) {
     out.push(`<details class="vectors"><summary><span class="badge na">${bidiCensus.length} bidi packages the shaping vectors cannot measure</span></summary>`);
