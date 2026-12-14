@@ -51,6 +51,16 @@ through `python3` as shown; the C adapter is built, so it runs directly.
 and the adapter command that produced it, and `python3 tools/results.py --check` fails if the file
 no longer matches a fresh run. Adding an implementation is one entry in that script.
 
+### Beyond these vectors: the bidi conformance file
+
+The 36 vectors cover one line of bidi and they do not test bracket pairing. [`bidi/`](bidi/) runs
+Unicode's own conformance file for UAX #9 against real implementations and generates
+[`bidi/RESULTS.md`](bidi/RESULTS.md) the same way, `--check` included:
+
+```sh
+python3 bidi/run_conformance.py
+```
+
 ## The vectors
 
 `vectors/vectors.json`:
@@ -116,7 +126,8 @@ contextual forms beyond the presentation forms block, and the optional FCxx liga
 
 Out of scope is not out of interest. Bracket pairing is where the largest defects turn up: the
 one-line vectors above do not test it, so a library that passes all 36 can still reorder a bracket
-group wrongly. Check that separately before concluding an implementation is correct.
+group wrongly. That is what [`bidi/`](bidi/) is for. Check it before concluding an implementation is
+correct.
 
 ## What these vectors found
 

@@ -3,6 +3,7 @@
 #   make check    derive every expected value from the UCD again
 #   make harf     build the harf adapter (HARF_DIR=/path/to/harf)
 #   make test     run the vectors against every adapter that built
+#   make bidi     run the UAX #9 conformance file and regenerate bidi/RESULTS.md
 #   make results  regenerate RESULTS.md from real runs
 #   make check-results  fail if RESULTS.md is out of date
 
@@ -32,7 +33,13 @@ results:
 check-results:
 	python3 tools/results.py --check
 
+bidi:
+	python3 bidi/run_conformance.py
+
+check-bidi:
+	python3 bidi/run_conformance.py --check
+
 clean:
 	$(MAKE) -C adapters/harf clean
 
-.PHONY: check harf test results check-results clean
+.PHONY: check harf test results check-results bidi check-bidi clean
