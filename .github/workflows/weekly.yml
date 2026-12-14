@@ -145,15 +145,11 @@ jobs:
           if [ -z "$where" ]; then
             where="the failed job was not named by the API; open the run to see it"
           fi
-          failed=""
-          if [ -n "$failed_job" ]; then
-            failed=$(gh run view --job "$failed_job" --log 2>/dev/null | tail -40 || true)
-          fi
-          if [ -z "$failed" ]; then
-            failed="The failed job's log was not readable; open the run to see it."
-          fi
-          body=$(printf 'The weekly conformance run failed (triggered by: %s).\n\nRun: %s\n\nFailed job and step: %s\n\nThe end of the failed step log:\n\n```\n%s\n```\n\nUntil a run passes, the page keeps showing the last successful run.\n' \
-            "$EVENT" "$RUN_URL" "$where" "$failed")
+          # GitHub does not finalise a run's logs until the run completes, and
+          # this job is part of the run it reports on, so the log itself cannot
+          # be fetched here. Name the failing job and step and point at the run.
+          body=$(printf 'The weekly conformance run failed (triggered by: %s).\n\nRun: %s\n\nFailed job and step: %s\n\nOpen the run above for the log; it becomes readable once the run finishes.\n\nUntil a run passes, the page keeps showing the last successful run.\n' \
+            "$EVENT" "$RUN_URL" "$where")
           n=$(gh issue list --label weekly-failure --state open --json number --jq '.[0].number // empty')
           if [ -n "$n" ]; then
             gh issue comment "$n" --body "$body"
