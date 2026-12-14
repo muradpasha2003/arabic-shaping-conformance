@@ -173,14 +173,29 @@ def build(cases, version, date):
         "direction, no characters removed by rule X9, and no supplementary-plane characters. The",
         "expected values are the file's, not ours.",
         "",
-        "| Implementation | Version | Measured on | Mismatches | Of those, containing a bracket pair |",
-        "| --- | --- | --- | --- | --- |",
+        "The two tables below are not comparable with each other. One measures the resolved embedding",
+        "levels an engine produces; the other measures the visual order, because that engine exposes no",
+        "levels. A number from one table does not belong in a sentence about the other.",
+        "",
     ]
-    for r in rows:
-        measured = "resolved levels" if r["engine"]["mode"] == "levels" else "visual order"
-        lines.append("| %s | `%s` | %s | %d / %d | %d |"
-                     % (r["engine"]["name"], r["version"], measured, r["bad"], r["total"], r["brackets"]))
-    lines += ["", "## Smallest failing case for each implementation", ""]
+    for mode, heading, blurb in (
+        ("levels", "Compared on resolved embedding levels",
+         "The algorithm's own output: the level of every character, checked against the level list in the file."),
+        ("order", "Compared on visual order",
+         "For engines that expose no levels. The order they produce is checked against the file's own "
+         "visual order, allowing the bracket glyphs such an engine mirrors."),
+    ):
+        group = [r for r in rows if r["engine"]["mode"] == mode]
+        if not group:
+            continue
+        lines += ["## " + heading, "", blurb, "",
+                  "| Implementation | Version | Mismatches | Of those, containing a bracket pair |",
+                  "| --- | --- | --- | --- |"]
+        for r in group:
+            lines.append("| %s | `%s` | %d / %d | %d |"
+                         % (r["engine"]["name"], r["version"], r["bad"], r["total"], r["brackets"]))
+        lines.append("")
+    lines += ["## Smallest failing case for each implementation", ""]
     for r in rows:
         if not r["smallest"]:
             lines.append("- %s: none." % r["engine"]["name"])

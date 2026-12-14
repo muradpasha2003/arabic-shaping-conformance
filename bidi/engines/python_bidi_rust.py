@@ -25,7 +25,7 @@ def main():
             v = m.version("python-bidi")
         except Exception:
             v = "unknown version"
-        print("python-bidi %s, Rust path (unicode-bidi), measured on visual order" % v)
+        print("python-bidi %s, Rust path (unicode-bidi)" % v)
         return 0
     for line in sys.stdin:
         parts = line.split()

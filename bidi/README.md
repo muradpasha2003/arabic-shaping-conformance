@@ -15,6 +15,13 @@ measured against cannot be checked.
 Cases used: every line with an explicit paragraph direction, no characters removed by rule X9, and
 no supplementary-plane characters. The expected values are the file's, never ours.
 
+## Two tables, not one
+
+`bidi/RESULTS.md` has a table for engines measured on resolved levels and a separate table for
+engines measured on visual order, because those are different measurements. A number from one does
+not belong in a sentence about the other. An engine that exposes no levels (python-bidi's Rust path,
+for one) goes in the second table rather than being left out.
+
 ## Engines
 
 An engine is a command that reads `rtl|ltr <hex code points>` lines on stdin and writes, per line,
