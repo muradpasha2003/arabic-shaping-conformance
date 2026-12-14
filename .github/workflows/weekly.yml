@@ -1,0 +1,86 @@
+name: weekly conformance
+
+# Tests every library we track, and every package the census can find that
+# claims to shape Arabic text, against the vectors; rewrites results/, rebuilds
+# the site and publishes it. The numbers on the page are only ever produced
+# here, so a row always carries the version it was measured at and the date.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"        # Mondays, 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-conformance
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Unicode data files
+        run: |
+          mkdir -p ucd/extracted
+          curl -sSL -o ucd/UnicodeData.txt https://www.unicode.org/Public/UCD/latest/ucd/UnicodeData.txt
+          curl -sSL -o ucd/extracted/DerivedJoiningType.txt https://www.unicode.org/Public/UCD/latest/ucd/extracted/DerivedJoiningType.txt
+
+      - name: zig, for the harf WebAssembly build
+        run: |
+          curl -sSL -o zig.tar.xz https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
+          tar xf zig.tar.xz
+          echo "$PWD/zig-x86_64-linux-0.17.1" >> "$GITHUB_PATH"
+
+      - name: harf sources
+        run: git clone --depth 1 https://github.com/muradpasha2003/harf ../harf
+
+      - name: dependencies
+        run: |
+          (cd site && npm install --no-audit --no-fund)
+          npm --prefix adapters/js install --no-audit --no-fund
+          pip install --quiet arabic-reshaper python-bidi
+
+      - name: census
+        run: python3 tools/census.py --discover
+
+      - name: measure
+        run: |
+          # the bidi runner caches; a cached number would not be this week's
+          rm -rf bidi/.cache
+          python3 tools/weekly.py --census
+
+      - name: build the site
+        run: node site/build.mjs --ucd ucd --harf ../harf
+
+      - name: commit the results
+        run: |
+          git config user.name "Murad"
+          git config user.email "murad.pasha.2003@gmail.com"
+          git add results bidi/RESULTS.md site/dist
+          if git diff --cached --quiet; then
+            echo "nothing changed this week"
+          else
+            git commit -m "Weekly conformance: $(date -u +%Y-%m-%d)"
+            git push
+          fi
+
+      - name: publish the site
+        run: |
+          cd site/dist
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="Murad" -c user.email="murad.pasha.2003@gmail.com" commit -qm "Publish the site from site/dist"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:gh-pages

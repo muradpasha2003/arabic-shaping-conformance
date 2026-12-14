@@ -439,6 +439,57 @@ function fmtCell(c) {
   return esc(s);
 }
 
+function renderWeekly() {
+  const w = DATA.weekly;
+  if (!w) return;
+  const rows = w.records.filter((r) => r.date === w.latest);
+  const curated = rows.filter((r) => !r.census && r.kind === 'shaping');
+  const bidi = rows.filter((r) => r.kind === 'bidi');
+  const censusTested = rows.filter((r) => r.census && r.status === 'tested');
+  const censusUntested = rows.filter((r) => r.census && r.status !== 'tested');
+  const bidiCensus = (w.census.candidates || []);
+  const counts = w.census.counts || {};
+  const out = [];
+  const table = (head, body) => `<div class="table-wrap"><table class="published"><thead><tr>${head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+
+  out.push(`<p class="gen">Measured ${esc(w.latest)} by <code>python3 tools/weekly.py</code> in a scheduled GitHub Actions run, at whatever version each registry was serving that day. The same run writes <code>results/WEEKLY.md</code>, and this page reads it back.</p>`);
+  out.push('<p>A pass here means the vectors passed, nothing more. They cover joining, ligatures, marks, tatweel, alef maksura, hamza forms, the Arabic-Indic digit boundary and one line of bidi. They do not cover bracket pairing, explicit embedding controls, multiple paragraphs, or contextual forms outside the presentation forms block.</p>');
+
+  out.push('<h3>The implementations we configure ourselves</h3>');
+  out.push(table(['Library', 'Version', 'Pass', 'Fail', 'Unsupported', 'Command'],
+    curated.map((r) => r.status === 'tested'
+      ? `<tr><td class="impl-cell">${esc(r.library)}</td><td><code>${esc(r.version)}</code></td><td><span class="num">${r.pass}/${r.total}</span></td><td>${r.fail}</td><td>${r.unsupported}</td><td><code>${esc(r.command)}</code></td></tr>`
+      : `<tr><td class="impl-cell">${esc(r.library)}</td><td>&mdash;</td><td colspan="3"><span class="badge na">not tested this week</span> ${esc(r.reason || '')}</td><td>&mdash;</td></tr>`).join('')));
+
+  out.push('<h3>Census: every package that claims to shape Arabic text</h3>');
+  out.push(`<p>${esc(w.latest)} search of npm (${(w.census.terms.npm || []).length} queries) and the PyPI index: ${counts.npm} npm packages and ${counts.pypi} PyPI packages found, ${counts.shaping} of them claiming to shape Arabic text, ${counts.bidi} claiming to reorder bidirectional text, ${counts.excluded} excluded as namesakes or unrelated work. Every candidate and the reason it sits in its bucket is in <code>results/census.json</code>.</p>`);
+  out.push(`<p>${censusTested.length} of those ${counts.shaping} installed and ran. Each row names the entry point that was called, because the census cannot know how a package spells "shape this string".</p>`);
+  if (censusTested.length) {
+    out.push(table(['Package', 'Registry', 'Version', 'Entry point called', 'Pass', 'Fail', 'Unsupported'],
+      [...censusTested].sort((a, b) => b.pass - a.pass).map((r) => `<tr><td class="impl-cell">${esc(r.library)}</td><td>${esc(r.registry || '')}</td><td><code>${esc(r.version)}</code></td><td><code>${esc(r.entry)}</code></td><td><span class="num">${r.pass}/${r.total}</span></td><td>${r.fail}</td><td>${r.unsupported}</td></tr>`).join('')));
+  }
+  if (censusUntested.length) {
+    out.push(`<details class="vectors"><summary><span class="badge na">${censusUntested.length} installed but not measured</span></summary>`);
+    out.push(table(['Package', 'Registry', 'What happened'],
+      [...censusUntested].sort((a, b) => a.library.localeCompare(b.library)).map((r) => `<tr><td class="impl-cell">${esc(r.library)}</td><td>${esc(r.registry || '')}</td><td>${esc(r.reason || '')}</td></tr>`).join('')));
+    out.push('</details>');
+  }
+  if (bidiCensus.length) {
+    out.push(`<details class="vectors"><summary><span class="badge na">${bidiCensus.length} bidi packages the shaping vectors cannot measure</span></summary>`);
+    out.push(`<p class="tiny">The 37 vectors test shaping. They cannot measure a bidi engine, which is what these packages claim to be, so they are listed rather than scored. Bidi is measured against Unicode's own conformance file, in the table below and in <a href="https://github.com/muradpasha2003/arabic-shaping-conformance/blob/main/bidi/RESULTS.md">bidi/RESULTS.md</a>.</p>`);
+    out.push(table(['Package', 'Registry', 'Claim'],
+      [...bidiCensus].sort((a, b) => a.name.localeCompare(b.name)).map((c) => `<tr><td class="impl-cell">${esc(c.name)}</td><td>${esc(c.registry)}</td><td>${esc(c.summary || '')}</td></tr>`).join('')));
+    out.push('</details>');
+  }
+
+  out.push("<h3>Bidi: Unicode's own conformance file</h3>");
+  out.push(`<p>The two bases are not comparable with each other: one measures the resolved embedding levels an engine produces, the other measures visual order, because that engine exposes no levels. The basis is named in the row; the full table is <a href="https://github.com/muradpasha2003/arabic-shaping-conformance/blob/main/bidi/RESULTS.md">bidi/RESULTS.md</a>.</p>`);
+  out.push(table(['Engine', 'Version', 'Basis', 'Mismatches', 'Cases'],
+    bidi.filter((r) => r.status === 'tested').map((r) => `<tr><td class="impl-cell">${esc(r.library)}</td><td><code>${esc(r.version)}</code></td><td>${esc(r.basis || '')}</td><td><span class="num">${r.mismatches}</span></td><td><span class="num">${r.cases}</span></td></tr>`).join('')));
+
+  $('#weekly').innerHTML = out.join('');
+}
+
 function renderScope() {
   const s = DATA.scope;
   const parts = [];
@@ -510,6 +561,7 @@ function update() {
 function init() {
   renderExamples();
   renderResults();
+  renderWeekly();
   renderScope();
   renderRepro();
   renderFooter();

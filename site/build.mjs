@@ -412,7 +412,52 @@ function deriveVectorScores(vectors, reference, results) {
   return { scores, problems };
 }
 
-/* ---------- 8. assemble ---------- */
+/* ---------- 8. the weekly census, read from the repo ---------- */
+
+function readWeekly() {
+  const hist = path.join(kitDir, 'results', 'weekly.jsonl');
+  const censusFile = path.join(kitDir, 'results', 'census.json');
+  if (!fs.existsSync(hist)) throw new Error('missing results/weekly.jsonl; run python3 tools/weekly.py');
+  if (!fs.existsSync(censusFile)) throw new Error('missing results/census.json; run python3 tools/census.py --discover');
+  const records = read(hist).split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
+  const census = JSON.parse(read(censusFile));
+
+  const problems = [];
+  for (const r of records) {
+    if (r.status === 'tested' && (!r.version || !r.command)) {
+      problems.push(`${r.library} (${r.kind}) is tested but has no ${!r.version ? 'version' : 'command'}`);
+    }
+    if (r.status === 'tested' && r.census && !r.entry) {
+      problems.push(`${r.library} was measured by the census but the entry point it called is not recorded`);
+    }
+    if (!['tested', 'not_tested', 'error'].includes(r.status)) {
+      problems.push(`${r.library} has an unknown status: ${r.status}`);
+    }
+    if (r.status !== 'tested' && !r.reason) {
+      problems.push(`${r.library} is not tested and gives no reason`);
+    }
+  }
+  if (problems.length) {
+    console.error('results/weekly.jsonl has rows the page cannot attribute:');
+    for (const p of problems) console.error('  - ' + p);
+    process.exit(1);
+  }
+  const dates = [...new Set(records.map((r) => r.date))].sort();
+  // The page shows the counts, the terms and the bidi bucket. The full census
+  // file (every candidate, every description) stays in the repo where it can be
+  // read; shipping it to a phone would be two megabytes of nothing.
+  const slimCensus = {
+    generated: census.generated,
+    terms: census.terms,
+    counts: census.counts,
+    candidates: (census.candidates || [])
+      .filter((c) => c.bucket === 'bidi')
+      .map((c) => ({ name: c.name, registry: c.registry, summary: (c.summary || '').slice(0, 160) })),
+  };
+  return { records, census: slimCensus, latest: dates[dates.length - 1] || null, dates };
+}
+
+/* ---------- 9. assemble ---------- */
 
 function main() {
   fs.rmSync(distDir, { recursive: true, force: true });
@@ -444,6 +489,7 @@ function main() {
   const recorded = recordPython(examples);
   const versions = bundleVendor();
 
+  const weekly = readWeekly();
   const derived = deriveVectorScores(vectors, reference, results);
   if (derived.problems.length) {
     console.error('The page would show counts that disagree with RESULTS.md:');
@@ -468,6 +514,7 @@ function main() {
     versions,
     referenceCheck: { checked: vectors.vectors.length, mismatches: mismatches.length },
     vectorScores: derived.scores,
+    weekly,
     ucd,
   };
 
@@ -482,6 +529,9 @@ function main() {
   console.log(`vector counts derived for ${ids.length} implementations and checked against RESULTS.md: ${ids.map((id) => `${id} ${derived.scores[id].shape.pass}+${(derived.scores[id].order || { pass: 0 }).pass}`).join(', ')}`);
   console.log(`wasm: ${wasm.built ? wasm.bytes + ' bytes, ' + wasm.compiler + ', harf ' + wasm.commit : 'skipped'}`);
   console.log(`python rows: ${recorded.rows ? recorded.rows.length : 0}${recorded.error ? ' (error: ' + recorded.error + ')' : ''}`);
+  const tested = weekly.records.filter((r) => r.status === 'tested');
+  const censusTested = tested.filter((r) => r.census).length;
+  console.log(`weekly: ${weekly.records.length} records for ${weekly.latest}, ${tested.length} tested (${censusTested} from the census), census of ${weekly.census.counts.npm + weekly.census.counts.pypi} packages`);
   console.log(`dist/index.html ${kb(path.join(distDir, 'index.html'))}`);
 }
 

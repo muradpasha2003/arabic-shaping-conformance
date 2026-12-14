@@ -244,8 +244,8 @@ def run_bidi(workdir):
         try:
             if entry["source"] == "npm":
                 versions[entry["id"]] = get_json(NPM.format(entry["package"]))["version"]
-                shell(f"npm install --prefix {ROOT} --no-audit --no-fund --loglevel=error "
-                      f"{entry['package']}@{versions[entry['id']]}", timeout=600)
+                shell(f"npm install --prefix {ROOT} --no-save --no-package-lock --no-audit "
+                      f"--no-fund --loglevel=error {entry['package']}@{versions[entry['id']]}", timeout=600)
             else:
                 versions[entry["id"]] = get_json(PYPI.format(entry["package"]))["info"]["version"]
                 shell(f"pip install --quiet --upgrade {entry['package']}=={versions[entry['id']]}", timeout=600)
@@ -297,6 +297,9 @@ def measure(date, only="all"):
             version, how = resolve(entry, workdir)
             command = shape_command(entry, how, version)
             counts = run_vectors(command)
+            # the recorded command should read the same for anyone: the install
+            # directory is per-run, the package and version are not
+            command = command.replace(workdir, "<install-dir>")
             records.append({
                 "date": date, "kind": "shaping", "library": entry["id"],
                 "version": version, "command": command, "status": "tested",
@@ -378,7 +381,7 @@ def install_candidate(c, workdir):
     raise NotTested(f"unknown registry {c['registry']}")
 
 
-def measure_census(date, limit=None):
+def measure_census(date, limit=None, offset=0):
     """Every shaping candidate the census found, installed and run.
 
     A package that installs but exposes nothing that shapes a string is recorded
@@ -389,18 +392,30 @@ def measure_census(date, limit=None):
         return []
     data = json.load(open(CENSUS, encoding="utf-8"))
     records = []
-    candidates = [c for c in data["candidates"] if c["bucket"] == "shaping"]
+    # The libraries we configure ourselves are measured above, with the setup
+    # their users would use. Measuring them again here, with whatever the
+    # package exposes by default, would put two different numbers for one
+    # package on one page. They are named in the census section instead.
+    curated = {(e["source"], e.get("package")) for e in TRACKED if e.get("package")}
+    candidates = [c for c in data["candidates"]
+                  if c["bucket"] == "shaping" and (c["registry"], c["name"]) not in curated]
+    if offset:
+        candidates = candidates[offset:]
     if limit:
         candidates = candidates[:limit]
     for c in candidates:
         workdir = tempfile.mkdtemp(prefix="census-")
         try:
             version, command, entry = install_candidate(c, workdir)
+            version = version
             if entry == "NONE":
                 raise NotTested("installed, but no callable that turns two BEHs into presentation forms "
                                 "(tried convertArabic, reshape, shape, shapeArabic, shapeText, and class "
                                 "methods of the same names)")
             counts = run_vectors(command)
+            # the recorded command should read the same for anyone: the install
+            # directory is per-run, the package and version are not
+            command = command.replace(workdir, "<install-dir>")
             if counts["unsupported"] == counts["total"]:
                 raise NotTested("installed, but every vector came back UNSUPPORTED")
             records.append({"date": date, "kind": "shaping", "library": c["name"],
@@ -492,7 +507,7 @@ def render(rows):
     out.append("")
     out.append("| Library | Version | Pass | Fail | Unsupported | Moved since the last run | Tested |")
     out.append("| --- | --- | --- | --- | --- | --- | --- |")
-    for r in sorted([c for c in current if c["kind"] == "shaping"], key=lambda r: r["library"]):
+    for r in sorted([c for c in current if c["kind"] == "shaping" and not c.get("census")], key=lambda r: r["library"]):
         if r.get("status") == "tested":
             out.append(f"| {r['library']} | `{r['version']}` | {r['pass']}/{r['total']} | {r['fail']} | "
                        f"{r['unsupported']} | {movement(r, previous(rows, r))} | {r['date']} |")
@@ -502,6 +517,55 @@ def render(rows):
             out.append(f"| {r['library']} | &mdash; | {label} | &mdash; | &mdash; | &mdash; | {r['date']} |")
             out.append(f"| | | _{why}_ | | | | |")
     out.append("")
+    out.append("## Census: every package that claims to shape Arabic text")
+    out.append("")
+    census = [r for r in current if r.get("census")]
+    tested = [r for r in census if r.get("status") == "tested"]
+    out.append(f"Discovered on {latest or 'never'} by searching npm (8 queries) and the PyPI index, then kept if the "
+               "package's own description mentions Arabic script and shaping. The terms are in "
+               "`results/census.json` with every candidate and the reason it is in its bucket, including the "
+               "ones excluded as namesakes. Each package below was installed at its published version and run "
+               "against the same 37 vectors through the entry point named in the row.")
+    out.append("")
+    out.append("The seven libraries we configure ourselves are measured above with the setup their users would "
+               "use, and are not repeated here: running them again with whatever the package exposes by default "
+               "would put two different numbers for one package on one page.")
+    out.append("")
+    if tested:
+        out.append("| Package | Registry | Version | Entry point called | Pass | Fail | Unsupported | Tested |")
+        out.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
+        for r in sorted(tested, key=lambda r: (-r["pass"], r["library"].lower())):
+            out.append(f"| {r['library']} | {r.get('registry','')} | `{r['version']}` | `{r.get('entry','')}` | "
+                       f"{r['pass']}/{r['total']} | {r['fail']} | {r['unsupported']} | {r['date']} |")
+        out.append("")
+    untested = [r for r in census if r.get("status") != "tested"]
+    if untested:
+        out.append("### Installed but not measured")
+        out.append("")
+        out.append("These packages claim to shape Arabic text and could not be run against the vectors. They are "
+                   "not zero scores: nothing was measured. The reason is what the run found.")
+        out.append("")
+        out.append("| Package | Registry | What happened |")
+        out.append("| --- | --- | --- |")
+        for r in sorted(untested, key=lambda r: r["library"].lower()):
+            reason = (r.get("reason") or "").replace("|", "\\|")
+            out.append("| %s | %s | %s |" % (r["library"], r.get("registry", ""), reason))
+        out.append("")
+    bidi_census = [c for c in json.load(open(CENSUS, encoding="utf-8"))["candidates"] if c["bucket"] == "bidi"]
+    if bidi_census:
+        out.append("### Bidi packages: not measured by these vectors")
+        out.append("")
+        out.append("The 37 vectors test shaping, and four of them test one line of ordering. They cannot measure a "
+                   "bidi engine, which is what these packages claim to be. Bidi is measured separately, against "
+                   "Unicode's own conformance file, in the table above and in [`bidi/RESULTS.md`](../bidi/RESULTS.md). "
+                   "Listing them here is the honest alternative to dropping them or scoring them zero.")
+        out.append("")
+        out.append("| Package | Registry | Claim |")
+        out.append("| --- | --- | --- |")
+        for c in sorted(bidi_census, key=lambda c: c["name"].lower()):
+            claim = (c.get("summary") or "").replace("|", "\\|")[:120]
+            out.append("| %s | %s | %s |" % (c["name"], c["registry"], claim))
+        out.append("")
     out.append("## Bidi conformance file")
     out.append("")
     out.append("Unicode's own BidiCharacterTest, every case with an explicit paragraph direction. The two "
@@ -524,7 +588,8 @@ def render(rows):
     out.append("## History")
     out.append("")
     for kind, heading in (("shaping", "Shaping vectors"), ("bidi", "Bidi conformance file")):
-        libs = sorted({r["library"] for r in rows if r["kind"] == kind})
+        libs = sorted({r["library"] for r in rows
+                       if r["kind"] == kind and (not r.get("census") or r.get("status") == "tested")})
         if not libs:
             continue
         out.append(f"### {heading}")
@@ -558,11 +623,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="fail if WEEKLY.md does not match the history")
     ap.add_argument("--dry-run", action="store_true", help="measure and print, write nothing")
+    ap.add_argument("--render", action="store_true", help="rewrite WEEKLY.md from the history, measuring nothing")
     ap.add_argument("--date", default=today(), help="date to record (default: today, UTC)")
     ap.add_argument("--census", action="store_true",
                     help="also run every shaping package the census found")
     ap.add_argument("--census-limit", type=int, default=None,
                     help="stop after N census candidates (for debugging; the scheduled run does all)")
+    ap.add_argument("--census-offset", type=int, default=0,
+                    help="skip the first N census candidates (used to run the census in chunks)")
     ap.add_argument("--only", choices=["all", "shaping", "bidi", "census"], default="all",
                     help="measure one half only (for debugging; the scheduled run does all)")
     args = ap.parse_args()
@@ -577,11 +645,18 @@ def main():
         print("results/WEEKLY.md is up to date")
         return 0
 
+    if args.render:
+        rows = load_history()
+        with open(WEEKLY, "w", encoding="utf-8") as f:
+            f.write(render(rows))
+        print(f"rewrote results/WEEKLY.md from {len(rows)} records")
+        return 0
+
     records = []
     if args.only in ("all", "shaping", "bidi"):
         records += measure(args.date, args.only)
     if args.census or args.only == "census":
-        records += measure_census(args.date, args.census_limit)
+        records += measure_census(args.date, args.census_limit, args.census_offset)
     for r in records:
         if r.get("status") == "tested" and r["kind"] == "shaping":
             print(f"  {r['library']:<28} {r['version']:<18} {r['pass']}/{r['total']} pass, "
