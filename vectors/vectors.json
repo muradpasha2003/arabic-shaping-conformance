@@ -147,6 +147,14 @@
       ]
     },
     {
+      "id": "lig-005",
+      "category": "ligature",
+      "input": "0644 064A",
+      "expected": "FEDF FEF2",
+      "status": "agreed",
+      "rule": "LAM followed by YEH is not a mandatory ligature. UnicodeData.txt lists 23 two-part decompositions that start with LAM: the four LAM + ALEF variants (U+FEF5..U+FEFC) are the required set, and the rest, including LAM + YEH (U+FC44, U+FC87), are optional FCxx font features, out of scope here. LAM takes its initial form U+FEDF and YEH its final form U+FEF2."
+    },
+    {
       "id": "tatweel-001",
       "category": "tatweel",
       "input": "0628 0640 0628",

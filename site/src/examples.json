@@ -1,0 +1,32 @@
+{
+  "examples": [
+    {
+      "id": "zwj",
+      "label": "ب‍ب",
+      "text": "ب‍ب",
+      "name": "A joiner between two letters",
+      "why": "U+200D ZERO WIDTH JOINER is join-causing, so both BEHs must join: FE91 200D FE90. Three of the four shapers below return two isolated BEHs instead."
+    },
+    {
+      "id": "maksura",
+      "label": "بى",
+      "text": "بى",
+      "name": "Beh then alef maksura",
+      "why": "U+0649 ALEF MAKSURA takes its final form U+FEF0 after a joining letter. One implementation answers with <code>FBFD</code>, a code point from a different block."
+    },
+    {
+      "id": "brackets",
+      "label": "عربي (abc) 123",
+      "text": "عربي (abc) 123",
+      "name": "Brackets, Latin and digits in one RTL line",
+      "why": "In a right-to-left paragraph the line must order as <bdi dir=\"rtl\">123 (abc) يبرع</bdi>. This is the case the vector set does not cover: bracket pairing, UAX #9 rule N0."
+    },
+    {
+      "id": "plain",
+      "label": "بب",
+      "text": "بب",
+      "name": "Two joining letters",
+      "why": "The smallest case that shows shaping at all: FE91 FE90. Every shaper below gets this one right, which is why a library that passes it is not yet evidence of much."
+    }
+  ]
+}

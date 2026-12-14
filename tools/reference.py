@@ -57,10 +57,21 @@ def load_ucd(d):
             continue
         if len(parts) == 1:
             forms.setdefault(int(parts[0], 16), {})[k] = cp
-        elif len(parts) == 2 and int(parts[0], 16) == 0x0644:
+        elif (
+            len(parts) == 2
+            and int(parts[0], 16) == 0x0644
+            and int(parts[1], 16) in (0x0622, 0x0623, 0x0625, 0x0627)
+        ):
             # LAM + ALEF variant is the one mandatory ligature set
             # (U+FEF5..U+FEFC). The FCxx compatibility ligatures that
             # UnicodeData also lists are optional font features, out of scope.
+            #
+            # The four alef variants are named explicitly because UnicodeData
+            # lists 23 two-part decompositions that start with LAM, including
+            # the optional FC3F..FCED ligatures (lam+jeem, lam+meem, lam+yeh).
+            # Taking every lam pair fused ordinary words: "عليكم" came out as
+            # FECB FC87 FEDC FEE2 instead of FECB FEE0 FEF4 FEDC FEE2. No
+            # vector in this file covers it, which is how it survived.
             ligatures.setdefault((int(parts[0], 16), int(parts[1], 16)), {})[k] = cp
 
     joining = {}

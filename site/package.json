@@ -1,0 +1,19 @@
+{
+  "name": "arabic-shaping-conformance-site",
+  "private": true,
+  "type": "module",
+  "description": "The interactive page for the Arabic shaping conformance kit: type Arabic, see what each implementation does with it.",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "python3 -m http.server --directory dist 8080"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  },
+  "dependencies": {
+    "arabic-persian-reshaper": "1.0.1",
+    "arabic-reshaper": "1.1.0",
+    "bidi-js": "1.1.0",
+    "naqqash": "0.2.0"
+  }
+}

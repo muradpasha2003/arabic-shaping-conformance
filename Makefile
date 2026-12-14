@@ -6,6 +6,7 @@
 #   make bidi     run the UAX #9 conformance file and regenerate bidi/RESULTS.md
 #   make results  regenerate RESULTS.md from real runs
 #   make check-results  fail if RESULTS.md is out of date
+#   make site     build the site in site/dist (needs npm install in site/ and zig)
 
 HARF_DIR ?= ../harf
 
@@ -39,7 +40,10 @@ bidi:
 check-bidi:
 	python3 bidi/run_conformance.py --check
 
+site:
+	cd site && node build.mjs
+
 clean:
 	$(MAKE) -C adapters/harf clean
 
-.PHONY: check harf test results check-results bidi check-bidi clean
+.PHONY: check harf test results check-results bidi check-bidi site clean

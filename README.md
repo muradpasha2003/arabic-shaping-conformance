@@ -4,7 +4,7 @@ A small, explicit set of test cases for the part of Arabic text handling that br
 constrained systems: turning logical-order code points into Unicode presentation forms
 (U+FE70..U+FEFF), and putting a single line into visual order.
 
-36 vectors across 10 categories. Every expected value is derived from the Unicode data files by
+37 vectors across 10 categories. Every expected value is derived from the Unicode data files by
 `tools/reference.py`, never copied from an implementation, and the derivation is rechecked against
 the current UCD on every change.
 
@@ -53,7 +53,7 @@ no longer matches a fresh run. Adding an implementation is one entry in that scr
 
 ### Beyond these vectors: the bidi conformance file
 
-The 36 vectors cover one line of bidi and they do not test bracket pairing. [`bidi/`](bidi/) runs
+The 37 vectors cover one line of bidi and they do not test bracket pairing. [`bidi/`](bidi/) runs
 Unicode's own conformance file for UAX #9 against real implementations and generates
 [`bidi/RESULTS.md`](bidi/RESULTS.md) the same way, `--check` included:
 
@@ -125,13 +125,13 @@ Out of scope: explicit bidi embedding controls, bracket pairing (rule N0), multi
 contextual forms beyond the presentation forms block, and the optional FCxx ligatures.
 
 Out of scope is not out of interest. Bracket pairing is where the largest defects turn up: the
-one-line vectors above do not test it, so a library that passes all 36 can still reorder a bracket
+one-line vectors above do not test it, so a library that passes all 37 can still reorder a bracket
 group wrongly. That is what [`bidi/`](bidi/) is for. Check it before concluding an implementation is
 correct.
 
 ## What these vectors found
 
-harf 0.1.0 scored 31/36 and the failures were real:
+harf 0.1.0 scored 31 of the 36 vectors in the set at the time, and the failures were real:
 
 1. `zwj-001`, `zwj-002` — U+200D ZERO WIDTH JOINER was not treated as join-causing, because the
    joining-type table only carried Arabic-range code points. `ب<ZWJ>ب` came out as two isolated
@@ -146,7 +146,7 @@ harf 0.1.0 scored 31/36 and the failures were real:
 
 [harf](https://github.com/muradpasha2003/harf) is the implementation these vectors were built
 against: Arabic shaping and one-line bidi in C99, no dependencies, no malloc, about 6.3 KB of flash.
-It passes all 36 vectors, and the command that shows it is two lines above.
+It passes all 37 vectors, and the command that shows it is two lines above.
 
 It is meant for engines that shape text themselves because the renderer cannot: LVGL, TFT_eSPI,
 LovyanGFX, Adafruit_GFX, e-paper libraries, terminal renderers, bitmap fonts.

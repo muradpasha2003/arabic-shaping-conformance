@@ -3,3 +3,4 @@ ucd/
 __pycache__/
 *.pyc
 bidi/.cache/
+site/node_modules/
