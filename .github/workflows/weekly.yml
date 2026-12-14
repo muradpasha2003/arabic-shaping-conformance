@@ -147,7 +147,7 @@ jobs:
           fi
           failed=""
           if [ -n "$failed_job" ]; then
-            failed=$(gh api "repos/$GH_REPO/actions/jobs/$failed_job/logs" 2>/dev/null | tail -40 || true)
+            failed=$(gh run view --job "$failed_job" --log 2>/dev/null | tail -40 || true)
           fi
           if [ -z "$failed" ]; then
             failed="The failed job's log was not readable; open the run to see it."
