@@ -5,3 +5,4 @@ __pycache__/
 bidi/.cache/
 site/node_modules/
 adapters/js/node_modules/
+node_modules/
