@@ -137,12 +137,26 @@ jobs:
             gh label create weekly-failure --color B60205 \
               --description "A scheduled conformance run failed" || true
           fi
-          failed=$(gh run view "$RUN_ID" --log-failed 2>&1 | tail -40 || true)
-          if [ -z "$failed" ]; then
-            failed="No failed-step log was available; open the run to see it."
+          # which job and step failed is available immediately; the raw log is
+          # not, so poll for it rather than reporting "still in progress"
+          where=$(gh run view "$RUN_ID" --json jobs --jq '[.jobs[] | select(.conclusion == "failure") | .name + ": " + ([.steps[] | select(.conclusion == "failure") | .name] | join(", "))] | join("; ")' 2>/dev/null || true)
+          if [ -z "$where" ]; then
+            where="the failed job was not named by the API; open the run to see it"
           fi
-          body=$(printf 'The weekly conformance run failed (triggered by: %s).\n\nRun: %s\n\nThe end of the failed step log:\n\n```\n%s\n```\n\nUntil a run passes, the page keeps showing the last successful run.\n' \
-            "$EVENT" "$RUN_URL" "$failed")
+          failed=""
+          for i in 1 2 3 4 5 6; do
+            failed=$(gh run view "$RUN_ID" --log-failed 2>/dev/null | tail -40 || true)
+            case "$failed" in
+              *"still in progress"*) failed="" ;;
+            esac
+            [ -n "$failed" ] && break
+            sleep 10
+          done
+          if [ -z "$failed" ]; then
+            failed="The failed-step log was not available yet; open the run to see it."
+          fi
+          body=$(printf 'The weekly conformance run failed (triggered by: %s).\n\nRun: %s\n\nFailed job and step: %s\n\nThe end of the failed step log:\n\n```\n%s\n```\n\nUntil a run passes, the page keeps showing the last successful run.\n' \
+            "$EVENT" "$RUN_URL" "$where" "$failed")
           n=$(gh issue list --label weekly-failure --state open --json number --jq '.[0].number // empty')
           if [ -n "$n" ]; then
             gh issue comment "$n" --body "$body"
