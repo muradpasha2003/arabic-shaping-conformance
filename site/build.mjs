@@ -152,7 +152,10 @@ function readScope() {
 
 function buildUcd() {
   const uni = path.join(ucdDir, 'UnicodeData.txt');
-  const djt = path.join(ucdDir, 'DerivedJoiningType.txt');
+  // Unicode publishes the joining types under extracted/; accept either layout
+  const djt = [path.join(ucdDir, 'DerivedJoiningType.txt'),
+               path.join(ucdDir, 'extracted', 'DerivedJoiningType.txt')].find((f) => fs.existsSync(f))
+    || path.join(ucdDir, 'DerivedJoiningType.txt');
   for (const f of [uni, djt]) if (!fs.existsSync(f)) throw new Error(`missing ${f}; pass --ucd DIR`);
 
   const formRows = new Map();     // cp -> [iso, fin, ini, med]
