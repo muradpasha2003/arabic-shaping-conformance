@@ -5,6 +5,7 @@
  * implementations themselves. Nothing is fetched from anywhere else.
  */
 import { makeReference } from './reference.js';
+import { diff, orderDiff, runVectors } from './vectors.js';
 
 const DATA = JSON.parse(document.getElementById('page-data').textContent);
 const reference = makeReference(DATA.ucd);
@@ -129,30 +130,6 @@ function exampleIdFor(text) {
 
 /* ---------- comparison ---------- */
 
-const MIRROR = new Map([[0x29, 0x28], [0x5d, 0x5b], [0x7d, 0x7b], [0x3e, 0x3c], [0xbb, 0xab], [0x203a, 0x2039]]);
-const canon = (cp) => (MIRROR.has(cp) ? MIRROR.get(cp) : cp);
-
-function diff(expected, got, allowMirror) {
-  const bad = [];
-  const n = Math.max(expected.length, got.length);
-  for (let i = 0; i < n; i++) {
-    const a = i < expected.length ? expected[i] : null;
-    const b = i < got.length ? got[i] : null;
-    if (a === b) continue;
-    if (allowMirror && a !== null && b !== null && canon(a) === canon(b)) continue;
-    bad.push(i);
-  }
-  return bad;
-}
-
-function orderDiff(expected, got) {
-  const strict = diff(expected, got, false);
-  if (!strict.length) return { kind: 'match', bad: [] };
-  const loose = diff(expected, got, true);
-  if (!loose.length) return { kind: 'match-mirrored', bad: [] };
-  return { kind: 'differs', bad: loose };
-}
-
 /* ---------- code point rendering ---------- */
 
 function cpsHtml(cps, bad) {
@@ -188,46 +165,38 @@ function verdictHtml(result) {
   }
 }
 
-/* ---------- the vector badge: run in the visitor's browser ---------- */
+/* ---------- the vector badge ----------
+ *
+ * The number comes from the build, which derived it from vectors/vectors.json
+ * and checked it against the row RESULTS.md publishes. The browser re-measures
+ * the same vectors with the same rule (src/vectors.js, the file the build used)
+ * and says so if it ever disagrees, so a stale number cannot sit on the page
+ * unnoticed.
+ */
+const liveScores = new Map();
 
-function vectorScore(impl, mode) {
-  const vectors = DATA.vectors;
-  let pass = 0, fail = 0, unsupported = 0, disputed = 0;
-  const failures = [];
-  for (const v of vectors) {
-    const cps = v.input.trim().split(/\s+/).map((h) => parseInt(h, 16));
-    const isBidi = v.category === 'bidi';
-    if (mode === 'shape' && isBidi) { unsupported++; continue; }
-    if (mode === 'order' && !isBidi) { unsupported++; continue; }
-    let got;
-    try {
-      got = mode === 'shape' ? impl.run(cps) : impl.run(reference.shape(cps), v.base !== 'ltr');
-    } catch (err) {
-      failures.push(`${v.id}: ${err.message}`);
-      fail++;
-      continue;
-    }
-    const want = isBidi ? reference.render(cps, v.base !== 'ltr') : reference.shape(cps);
-    const bad = isBidi ? orderDiff(want, got) : { kind: diff(want, got, false).length ? 'differs' : 'match' };
-    const matched = v.expected.trim() === hexs(got) || (v.accept || []).some((a) => a.trim() === hexs(got));
-    if (bad.kind === 'match' || matched) pass++;
-    else if (v.status === 'disputed') { disputed++; failures.push(`${v.id}: disputed, got ${hexs(got)}`); }
-    else { fail++; failures.push(`${v.id}: got ${hexs(got)}, expected ${v.expected.trim()}`); }
-  }
-  const tested = pass + fail + disputed;
-  return { pass, fail, unsupported, disputed, tested, failures };
+function buildScore(id, mode) {
+  const s = DATA.vectorScores && DATA.vectorScores[id];
+  return s ? s[mode] : null;
 }
 
-function vectorBadge(score, mode) {
-  if (!score) return '';
-  const bits = [`${score.pass}/${score.tested} ${mode === 'shape' ? 'shaping' : 'bidi'} vectors`];
-  if (score.disputed) bits.push(`${score.disputed} disputed miss`);
-  const cls = score.fail ? 'no' : score.disputed ? 'rec' : 'ok';
-  const list = score.failures.length
-    ? `<ul>${score.failures.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>`
+function measure(impl, mode) {
+  return runVectors({ vectors: DATA.vectors, impl, mode, reference });
+}
+
+function vectorBadge(impl, mode) {
+  const built = buildScore(impl.id, mode);
+  const live = liveScores.get(`${impl.id}:${mode}`);
+  if (!built) return '';
+  const bits = [`${built.pass}/${built.tested} ${mode === 'shape' ? 'shaping' : 'bidi'} vectors`];
+  if (built.disputed) bits.push(`${built.disputed} disputed miss`);
+  const cls = built.fail ? 'no' : built.disputed ? 'rec' : 'ok';
+  const disagree = live && (live.pass !== built.pass || live.fail !== built.fail || live.disputed !== built.disputed);
+  const list = built.failures.length ? `<ul>${built.failures.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : '<p>No failures.</p>';
+  const warn = disagree
+    ? `<p class="tiny no">Re-measured in this browser just now: ${live.pass}/${live.tested}, which differs from the build's number. One of the two is stale.</p>`
     : '';
-  return `<details class="vectors"><summary><span class="badge ${cls}">${bits.join(', ')}</span></summary>${list ||
-    '<p>No failures.</p>'}<p class="tiny">Run in your browser just now, against the ${DATA.vectors.length} vectors in the kit.</p></details>`;
+  return `<details class="vectors"><summary><span class="badge ${cls}">${bits.join(', ')}</span></summary>${list}${warn}<p class="tiny">Measured at build time against the ${DATA.vectors.length} vectors in the kit, and re-measured here on load.</p></details>`;
 }
 
 /* ---------- rows ---------- */
@@ -259,6 +228,7 @@ function renderShaping(text) {
   const expected = reference.shape(cps);
   const body = $('#table-shaping tbody');
   const rows = [];
+  const stats = { differ: 0, total: 0 };
 
   rows.push(rowHtml({
     name: 'Unicode derivation',
@@ -275,6 +245,8 @@ function renderShaping(text) {
     try {
       const got = impl.run(cps);
       const bad = diff(expected, got, false);
+      stats.total++;
+      if (bad.length) stats.differ++;
       rows.push(rowHtml({
         name: impl.name,
         version: impl.version,
@@ -283,7 +255,7 @@ function renderShaping(text) {
           : { kind: 'match' },
         cps: got,
         bad,
-        badge: vectorBadge(vectorScore(impl, 'shape'), 'shape'),
+        badge: vectorBadge(impl, 'shape'),
       }));
     } catch (err) {
       rows.push(rowHtml({ name: impl.name, version: impl.version, result: { kind: 'error', reason: err.message } }));
@@ -316,6 +288,7 @@ function renderShaping(text) {
   }
 
   body.innerHTML = rows.join('');
+  return { differs: stats.differ, total: stats.total };
 }
 
 function renderOrdering(text, rtl) {
@@ -323,6 +296,7 @@ function renderOrdering(text, rtl) {
   const shaped = reference.shape(cps);
   const body = $('#table-ordering tbody');
   const rows = [];
+  const stats = { differ: 0, total: 0 };
   const ev = bidiReferenceEvidence();
 
   let expected = null;
@@ -352,6 +326,8 @@ function renderOrdering(text, rtl) {
     try {
       const got = impl.run(shaped, rtl);
       const d = orderDiff(expected, got);
+      stats.total++;
+      if (d.kind === 'differs') stats.differ++;
       rows.push(rowHtml({
         name: impl.name,
         version: impl.version,
@@ -360,7 +336,7 @@ function renderOrdering(text, rtl) {
           : { kind: d.kind, label: 'same order as the reference' },
         cps: got,
         bad: d.bad,
-        badge: vectorBadge(vectorScore(impl, 'order'), 'order'),
+        badge: vectorBadge(impl, 'order'),
       }));
     } catch (err) {
       rows.push(rowHtml({ name: impl.name, version: impl.version, result: { kind: 'error', reason: err.message } }));
@@ -394,6 +370,7 @@ function renderOrdering(text, rtl) {
   }
 
   body.innerHTML = rows.join('');
+  return { differs: stats.differ, total: stats.total };
 }
 
 /* ---------- the rest of the page ---------- */
@@ -472,7 +449,7 @@ function renderScope() {
 function renderRepro() {
   const w = DATA.wasm || {};
   const lines = [];
-  lines.push('<p>Three commands produce everything the page reports:</p>');
+  lines.push('<p>The commands that produce everything the page reports:</p>');
   lines.push('<pre><code>python3 tools/results.py            # regenerates RESULTS.md\npython3 bidi/run_conformance.py     # regenerates bidi/RESULTS.md\nnode run.mjs --adapter "&lt;command&gt;"   # one implementation, by hand</code></pre>');
   lines.push(`<p>The page's port of <code>tools/reference.py</code> reproduced all ${DATA.referenceCheck.checked} expected values in <code>vectors/vectors.json</code> when this build ran. If it had not, the build would have failed instead of shipping.</p>`);
   if (w.built) {
@@ -507,12 +484,24 @@ function update() {
   if (ex) $('#why').innerHTML = ex.why; else $('#why').textContent = '';
   $('#why').hidden = !ex;
   if (!text.trim()) {
+    $('#why-extra').textContent = '';
     $('#table-shaping tbody').innerHTML = '<tr><td colspan="4" class="empty">Type something, or pick an example above.</td></tr>';
     $('#table-ordering tbody').innerHTML = '';
     return;
   }
-  renderShaping(text);
-  renderOrdering(text, document.querySelector('input[name=dir]:checked').value === 'rtl');
+  const sh = renderShaping(text);
+  const ord = renderOrdering(text, document.querySelector('input[name=dir]:checked').value === 'rtl');
+  const parts = [];
+  if (sh && sh.total) {
+    parts.push(sh.differs
+      ? `${sh.differs} of the ${sh.total} shapers here differ from the derivation on this text.`
+      : `All ${sh.total} shapers here agree with the derivation on this text.`);
+  }
+  if (ord && ord.total) {
+    if (ord.differs) parts.push(`${ord.differs} of the ${ord.total} ordering engine${ord.total === 1 ? '' : 's'} differ${ord.total === 1 ? 's' : ''} from the reference order.`);
+    else parts.push(ord.total === 1 ? 'The one ordering engine agrees with the reference order.' : `All ${ord.total} ordering engines agree with the reference order.`);
+  }
+  $('#why-extra').textContent = parts.join(' ');
 }
 
 function init() {
@@ -525,7 +514,11 @@ function init() {
   $('#input').value = params.get('t') || DATA.examples[0].text;
   $('#input').addEventListener('input', update);
   document.querySelectorAll('input[name=dir]').forEach((el) => el.addEventListener('change', update));
-  harfReady.then(update);
+  harfReady.then(() => {
+    for (const impl of shapers) liveScores.set(`${impl.id}:shape`, measure(impl, 'shape'));
+    for (const impl of orderers) liveScores.set(`${impl.id}:order`, measure(impl, 'order'));
+    update();
+  });
   update();
 }
 

@@ -1,0 +1,11 @@
+{
+  "name": "arabic-shaping-conformance-js-adapters",
+  "private": true,
+  "type": "module",
+  "description": "JavaScript shaping adapters for the conformance vectors. Each one is the same three lines of glue around a different library.",
+  "dependencies": {
+    "arabic-persian-reshaper": "1.0.1",
+    "arabic-reshaper": "1.1.0",
+    "naqqash": "0.2.0"
+  }
+}

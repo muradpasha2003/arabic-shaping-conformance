@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 bidi/.cache/
 site/node_modules/
+adapters/js/node_modules/

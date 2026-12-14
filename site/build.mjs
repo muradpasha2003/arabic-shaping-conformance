@@ -16,11 +16,13 @@
  *   node build.mjs [--ucd DIR] [--harf DIR] [--zig PATH] [--skip-wasm]
  */
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeReference } from './src/reference.js';
+import { runVectors } from './src/vectors.js';
 
 const siteDir = path.dirname(fileURLToPath(import.meta.url));
 const kitDir = path.resolve(siteDir, '..');
@@ -308,7 +310,108 @@ function bundleVendor() {
   return versions;
 }
 
-/* ---------- 7. assemble ---------- */
+/* ---------- 7. the vector counts, derived once and checked against RESULTS.md ----------
+ *
+ * The page must not carry its own idea of how many vectors an implementation
+ * passes. The count is derived here, in Node, with the same module the page
+ * uses in the browser (src/vectors.js), from vectors/vectors.json; and then it
+ * is compared with the row RESULTS.md publishes for that implementation. If the
+ * two disagree, or a page implementation has no published row at all, the build
+ * stops instead of shipping a badge that contradicts the table.
+ */
+
+function nodeImplementations() {
+  const require = createRequire(path.join(siteDir, 'package.json'));
+  const bytes = fs.readFileSync(path.join(distDir, 'harf.wasm'));
+  const ex = new WebAssembly.Instance(new WebAssembly.Module(bytes), {}).exports;
+  const cap = ex.harfjs_cap();
+  const call = (cps, fn) => {
+    if (cps.length > cap) throw new Error(`harf.wasm takes ${cap} code points per call`);
+    const m = new Uint32Array(ex.memory.buffer);
+    const ip = ex.harfjs_in() / 4, op = ex.harfjs_out() / 4;
+    cps.forEach((c, i) => { m[ip + i] = c; });
+    const n = fn(cps.length);
+    if (n < 0) throw new Error('harf returned an error');
+    const view = new Uint32Array(ex.memory.buffer);
+    const out = [];
+    for (let i = 0; i < n; i++) out.push(view[op + i]);
+    return out;
+  };
+  const naqqash = require('naqqash');
+  const apReshaper = require('arabic-persian-reshaper');
+  const louy = require('arabic-reshaper');
+  const cpsOf = (s) => Array.from(s).map((c) => c.codePointAt(0));
+  const strOf = (cps) => cps.map((c) => String.fromCodePoint(c)).join('');
+  return {
+    shape: {
+      harf: { run: (cps) => call(cps, (len) => ex.harfjs_shape(len)) },
+      naqqash: { run: (cps) => cpsOf(naqqash.shapeArabicText(strOf(cps))) },
+      'ap-reshaper': { run: (cps) => cpsOf(apReshaper.ArabicShaper.convertArabic(strOf(cps))) },
+      'js-arabic-reshaper': { run: (cps) => cpsOf(louy.convertArabic(strOf(cps))) },
+    },
+    order: {
+      harf: { run: (cps, rtl) => call(cps, (len) => ex.harfjs_render(len, rtl ? 1 : 0)) },
+    },
+  };
+}
+
+/* the id the page uses -> the name RESULTS.md publishes the row under */
+const RESULTS_ROW = {
+  harf: 'harf',
+  naqqash: 'naqqash',
+  'ap-reshaper': 'arabic-persian-reshaper',
+  'js-arabic-reshaper': 'Javascript-Arabic-Reshaper',
+};
+
+function deriveVectorScores(vectors, reference, results) {
+  const impls = nodeImplementations();
+  const scores = {};
+  for (const [id, impl] of Object.entries(impls.shape)) {
+    scores[id] = scores[id] || {};
+    scores[id].shape = runVectors({ vectors: vectors.vectors, impl, mode: 'shape', reference });
+  }
+  for (const [id, impl] of Object.entries(impls.order)) {
+    scores[id] = scores[id] || {};
+    scores[id].order = runVectors({ vectors: vectors.vectors, impl, mode: 'order', reference });
+  }
+
+  const rows = new Map((results.tables[0] ? results.tables[0].rows : []).map((r) => [r[0], r]));
+  const problems = [];
+  for (const [id, name] of Object.entries(RESULTS_ROW)) {
+    const row = rows.get(name);
+    if (!row) {
+      problems.push(`${id}: RESULTS.md has no row named "${name}", so the page would show a count the table does not publish`);
+      continue;
+    }
+    const [passCell, failCell, unsupportedCell] = [row[2], row[3], row[4]];
+    const [rowPass, rowTotal] = passCell.split('/').map((x) => parseInt(x.trim(), 10));
+    const rowFail = parseInt(failCell, 10);
+    const rowUnsupported = parseInt(unsupportedCell, 10);
+    const shape = scores[id].shape;
+    const order = scores[id].order;
+    // A library with no ordering mode answers UNSUPPORTED for the bidi vectors,
+    // which is what run.mjs records in that column. A library that has one is
+    // measured on them instead, so they are not unsupported at all.
+    const derived = {
+      pass: shape.pass + (order ? order.pass : 0),
+      fail: shape.fail + (order ? order.fail : 0),
+      unsupported: shape.unsupported + (order ? order.unsupported : shape.outOfMode),
+      disputed: shape.disputed + (order ? order.disputed : 0),
+      total: shape.total,
+    };
+    const say = (field, a, b) => problems.push(`${id}: ${field} derived ${a}, RESULTS.md says ${b}`);
+    if (derived.pass !== rowPass) say('pass', derived.pass, rowPass);
+    if (derived.fail !== rowFail) say('fail', derived.fail, rowFail);
+    if (derived.unsupported !== rowUnsupported) say('unsupported', derived.unsupported, rowUnsupported);
+    if (derived.total !== rowTotal) say('total vectors', derived.total, rowTotal);
+    if (derived.pass + derived.fail + derived.unsupported + derived.disputed !== derived.total) {
+      problems.push(`${id}: derived counts do not add up to ${derived.total} vectors`);
+    }
+  }
+  return { scores, problems };
+}
+
+/* ---------- 8. assemble ---------- */
 
 function main() {
   fs.rmSync(distDir, { recursive: true, force: true });
@@ -340,6 +443,14 @@ function main() {
   const recorded = recordPython(examples);
   const versions = bundleVendor();
 
+  const derived = deriveVectorScores(vectors, reference, results);
+  if (derived.problems.length) {
+    console.error('The page would show counts that disagree with RESULTS.md:');
+    for (const p of derived.problems) console.error('  - ' + p);
+    console.error('Regenerate the table (python3 tools/results.py) or fix the page; not shipping a badge that contradicts it.');
+    process.exit(1);
+  }
+
   let kitCommit = '';
   try { kitCommit = execFileSync('git', ['-C', kitDir, 'log', '-1', '--format=%h'], { encoding: 'utf8' }).trim(); } catch {}
 
@@ -355,16 +466,19 @@ function main() {
     wasm,
     versions,
     referenceCheck: { checked: vectors.vectors.length, mismatches: mismatches.length },
+    vectorScores: derived.scores,
     ucd,
   };
 
   const html = read(path.join(siteDir, 'src', 'index.html'))
     .replace('/*__DATA__*/null', JSON.stringify(data).replace(/</g, '\\u003c'));
   fs.writeFileSync(path.join(distDir, 'index.html'), html);
-  for (const f of ['app.js', 'style.css', 'reference.js']) fs.copyFileSync(path.join(siteDir, 'src', f), path.join(distDir, f));
+  for (const f of ['app.js', 'style.css', 'reference.js', 'vectors.js']) fs.copyFileSync(path.join(siteDir, 'src', f), path.join(distDir, f));
 
   const kb = (p) => (fs.statSync(p).size / 1024).toFixed(1) + ' KB';
   console.log(`reference port: ${vectors.vectors.length - mismatches.length}/${vectors.vectors.length} expected values reproduced`);
+  const ids = Object.keys(derived.scores);
+  console.log(`vector counts derived for ${ids.length} implementations and checked against RESULTS.md: ${ids.map((id) => `${id} ${derived.scores[id].shape.pass}+${(derived.scores[id].order || { pass: 0 }).pass}`).join(', ')}`);
   console.log(`wasm: ${wasm.built ? wasm.bytes + ' bytes, ' + wasm.compiler + ', harf ' + wasm.commit : 'skipped'}`);
   console.log(`python rows: ${recorded.rows ? recorded.rows.length : 0}${recorded.error ? ' (error: ' + recorded.error + ')' : ''}`);
   console.log(`dist/index.html ${kb(path.join(distDir, 'index.html'))}`);

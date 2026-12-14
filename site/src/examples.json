@@ -5,14 +5,14 @@
       "label": "ب‍ب",
       "text": "ب‍ب",
       "name": "A joiner between two letters",
-      "why": "U+200D ZERO WIDTH JOINER is join-causing, so both BEHs must join: FE91 200D FE90. Three of the four shapers below return two isolated BEHs instead."
+      "why": "U+200D ZERO WIDTH JOINER is join-causing, so both BEHs must join: FE91 200D FE90. Some shapers treat the joiner as if it were not there and return two isolated BEHs."
     },
     {
       "id": "maksura",
       "label": "بى",
       "text": "بى",
       "name": "Beh then alef maksura",
-      "why": "U+0649 ALEF MAKSURA takes its final form U+FEF0 after a joining letter. One implementation answers with <code>FBFD</code>, a code point from a different block."
+      "why": "U+0649 ALEF MAKSURA takes its final form U+FEF0 after a joining letter. At least one implementation answers with a code point from a different block."
     },
     {
       "id": "brackets",

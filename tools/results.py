@@ -32,6 +32,27 @@ ADAPTERS = [
         "notes": "C, no malloc; the reference implementation",
     },
     {
+        "name": "naqqash",
+        "run": "node adapters/js/naqqash.mjs",
+        "version": "node adapters/js/naqqash.mjs --version",
+        "setup": "npm --prefix adapters/js install",
+        "notes": "JavaScript, MIT; shapes only, no reordering",
+    },
+    {
+        "name": "arabic-persian-reshaper",
+        "run": "node adapters/js/arabic-persian-reshaper.mjs",
+        "version": "node adapters/js/arabic-persian-reshaper.mjs --version",
+        "setup": "npm --prefix adapters/js install",
+        "notes": "JavaScript; shapes only, no reordering",
+    },
+    {
+        "name": "Javascript-Arabic-Reshaper",
+        "run": "node adapters/js/javascript-arabic-reshaper.mjs",
+        "version": "node adapters/js/javascript-arabic-reshaper.mjs --version",
+        "setup": "npm --prefix adapters/js install",
+        "notes": "JavaScript, GPL-3.0; shapes only, no reordering",
+    },
+    {
         "name": "arabic-reshaper + python-bidi",
         "run": "python3 adapters/arabic_reshaper/adapter.py",
         "version": "python3 -c \"import importlib.metadata as m; "
