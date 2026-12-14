@@ -399,6 +399,7 @@ function deriveVectorScores(vectors, reference, results) {
       disputed: shape.disputed + (order ? order.disputed : 0),
       total: shape.total,
     };
+    scores[id].row = { pass: rowPass, fail: rowFail, unsupported: rowUnsupported, total: rowTotal, name };
     const say = (field, a, b) => problems.push(`${id}: ${field} derived ${a}, RESULTS.md says ${b}`);
     if (derived.pass !== rowPass) say('pass', derived.pass, rowPass);
     if (derived.fail !== rowFail) say('fail', derived.fail, rowFail);

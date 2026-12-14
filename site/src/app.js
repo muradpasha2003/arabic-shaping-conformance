@@ -196,7 +196,10 @@ function vectorBadge(impl, mode) {
   const warn = disagree
     ? `<p class="tiny no">Re-measured in this browser just now: ${live.pass}/${live.tested}, which differs from the build's number. One of the two is stale.</p>`
     : '';
-  return `<details class="vectors"><summary><span class="badge ${cls}">${bits.join(', ')}</span></summary>${list}${warn}<p class="tiny">Measured at build time against the ${DATA.vectors.length} vectors in the kit, and re-measured here on load.</p></details>`;
+  const row = built.row
+    ? `RESULTS.md publishes ${built.row.pass} pass, ${built.row.fail} fail, ${built.row.unsupported} unsupported of ${built.row.total} for ${built.row.name}; this badge is the ${mode === 'shape' ? 'shaping' : 'bidi'} part of that same run.`
+    : '';
+  return `<details class="vectors"><summary><span class="badge ${cls}">${bits.join(', ')}</span></summary>${list}${warn}<p class="tiny">${row} Derived at build time from the ${DATA.vectors.length} vectors in the kit, and re-measured here on load.</p></details>`;
 }
 
 /* ---------- rows ---------- */
