@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T12:02Z",
+ "generated": "2026-12-14T12:21Z",
  "terms": {
   "npm": [
    "arabic text",
@@ -345,7 +345,7 @@
   {
    "registry": "npm",
    "name": "@adapttable/i18n",
-   "version": "4.0.6",
+   "version": "4.0.7",
    "summary": "Locale presets for 20 languages plus RTL direction helpers for AdaptTable — first-class right-to-left and Arabic support.",
    "homepage": "https://adapttable.orwamahmoud.com/react/demo/",
    "query": "arabic shaping",
@@ -15583,6 +15583,15 @@
    "bucket": "excluded"
   },
   {
+   "registry": "npm",
+   "name": "persian-normalize",
+   "version": "1.0.0",
+   "summary": "Normalize Persian and Arabic-script text. Fold ZWNJ, Arabic yeh/kaf, three digit sets and diacritics into one comparable form — or clean text for storage without destroying it.",
+   "homepage": "https://qatrehai.ir/blog/persian-chatbot-text-normalization-en",
+   "query": "persian reshaper",
+   "bucket": "excluded"
+  },
+  {
    "registry": "pypi",
    "name": "persian-num2words",
    "version": "1.3",
@@ -16530,7 +16539,7 @@
   {
    "registry": "npm",
    "name": "postext-epub",
-   "version": "1.136.2",
+   "version": "1.136.3",
    "summary": "Browser-native EPUB 3 writer for Postext documents: fixed-layout (pre-paginated) books that reproduce every printed page with real text, and reflowable books in semantic XHTML styled from the same configuration.",
    "homepage": "https://postext.dev/",
    "query": "arabic text",
@@ -19762,15 +19771,6 @@
   },
   {
    "registry": "npm",
-   "name": "shireditor",
-   "version": "1.1.2",
-   "summary": "Shir Editor is a rich text editor built with React, Tailwind CSS, and shadcn/ui.",
-   "homepage": "https://www.npmjs.com/package/shireditor",
-   "query": "persian reshaper",
-   "bucket": "excluded"
-  },
-  {
-   "registry": "npm",
    "name": "shopbot-shield",
    "version": "0.1.0",
    "summary": "Prompt injection guard for e-commerce chatbots and AI shopping assistants. Blocks attempts to override instructions, change prices, fish for coupon codes, abuse refund tools or pull other customers' data, finds indirect injection in reviews, emails and we",
@@ -20324,7 +20324,7 @@
   {
    "registry": "pypi",
    "name": "smartlyq",
-   "version": "0.1.91",
+   "version": "0.1.93",
    "summary": "Official Python SDK for the SmartlyQ API - social posting, AI content generation, SEO, CRM, and more.",
    "homepage": "https://docs.smartlyq.com",
    "query": "name matches (arab|bidi|reshaper|rtl|farsi|persian|urdu|kashida|hijri?text)",
