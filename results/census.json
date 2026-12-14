@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T12:38Z",
+ "generated": "2026-12-14T12:45Z",
  "terms": {
   "npm": [
    "arabic text",
@@ -18,10 +18,10 @@
  },
  "counts": {
   "npm": 1249,
-  "pypi": 1295,
+  "pypi": 1294,
   "shaping": 40,
   "bidi": 27,
-  "excluded": 2477
+  "excluded": 2476
  },
  "candidates": [
   {
@@ -7312,16 +7312,6 @@
    "summary": "Fast, zero-dependency RTL & BiDi linter and auto-fixer for Tailwind CSS, React, Next.js, Vue, and CSS Logical Properties.",
    "homepage": "https://github.com/sabdo-cr7/bidi-guard#readme",
    "query": "bidi",
-   "bucket": "excluded"
-  },
-  {
-   "registry": "pypi",
-   "name": "bidi-html-audit",
-   "version": "1.0.0",
-   "summary": "Offline HTML language and direction metadata auditor",
-   "homepage": "",
-   "query": "name matches (arab|bidi|reshaper|rtl|farsi|persian|urdu|kashida|hijri?text)",
-   "description_head": "# Bidi HTML Audit\n\nOffline, dependency-free HTML linter for language and direction metadata in Arabic/English and other bidirectional interfaces. Intended for rendered HTML and static templates, not JSX source. No uploads, tokens, telemetry or network calls.\n\n## Install from source\n\nThe distribution is not yet published on PyPI. Clone this repository, then from its root run:\n\n```sh\npython -m pip install .\nbidi-html-audit examples/valid.html --strict\npython -m bidi_audit examples/valid.html --strict\n```\n\nInstallation may download build tools; the installed auditor itself has no runtime dependencies and makes no network requests. Use a virtual environment for installation.\n\n## Quick start\n\nRequires Python 3.10+. From the repository root:\n\n```sh\npython bidi_audit.py examples/valid.html --strict\npython bidi_audit.py examples/needs-review.html --json --strict\npython -m unittest discover -s tests -v\n```\n\nThe first example returns 0; the second returns 1. Use `--fragment` for snippets without a root. Exit codes: 0 no blocking findings, 1 lint failure, 2 input, scan or file-read failure. Warnings only fail with `--strict`.\n\n## Audit a directory\n\n```sh\nbidi-html-audit ./dist --json --strict\nbidi-html-audit ./public ./landing.html\n```\n\nDirectory inputs are scanned recursively for regular `.html` and `.htm` files (case-insensitive). Explicit regular file inputs may use any extension. Entries are visited in sorted order within each directory, and duplicate absolute paths are reported once. Discovered symbolic links and non-regular files are skipped; explicit symbolic link inputs are rejected. An empty directory, missing input or unreadable entry is reported as IO001 with exit code 2, even when other files have lint findings. JSON remains a list of per-path results. Scan only intended build or content directories; this is not a filesystem sandbox.\n\n## Configuration and reporting\n\nUse explicit JSON configuration on Python 3.10+ or TOML on Python 3.11+ (no external parser dependen",
    "bucket": "excluded"
   },
   {
