@@ -3,6 +3,8 @@
 #   make check    derive every expected value from the UCD again
 #   make harf     build the harf adapter (HARF_DIR=/path/to/harf)
 #   make test     run the vectors against every adapter that built
+#   make results  regenerate RESULTS.md from real runs
+#   make check-results  fail if RESULTS.md is out of date
 
 HARF_DIR ?= ../harf
 
@@ -18,8 +20,19 @@ test:
 	else \
 		echo "harf adapter not built; run: make harf HARF_DIR=/path/to/harf"; \
 	fi
+	@if python3 -c "import arabic_reshaper" 2>/dev/null; then \
+		node run.mjs --adapter "python3 adapters/arabic_reshaper/adapter.py"; \
+	else \
+		echo "arabic-reshaper not installed; run: pip install arabic-reshaper python-bidi"; \
+	fi
+
+results:
+	python3 tools/results.py
+
+check-results:
+	python3 tools/results.py --check
 
 clean:
 	$(MAKE) -C adapters/harf clean
 
-.PHONY: check harf test clean
+.PHONY: check harf test results check-results clean
