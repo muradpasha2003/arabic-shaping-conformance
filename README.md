@@ -13,6 +13,7 @@ the current UCD on every change.
 - **Your Arabic renders wrong and you want to know whose fault it is** → [check your implementation](#check-your-implementation)
 - **You are writing the shaping code** → [the vectors and the rules](#the-vectors)
 - **You need Arabic on a device with no renderer** → [harf](#need-shaping-on-a-device)
+- **You want this running in CI on a repository you do not measure by hand** → [the action](#in-ci-without-running-your-code)
 
 ## Check your implementation
 
@@ -43,6 +44,29 @@ node run.mjs --adapter "python3 adapters/arabic_reshaper/adapter.py"
 
 Files arrive from the GitHub web editor without the executable bit, so run the Python adapter
 through `python3` as shown; the C adapter is built, so it runs directly.
+
+### In CI, without running your code
+
+An adapter needs your implementation to run. If what you want is a check on a repository that
+contains Arabic, [`arabic-text-check`](https://github.com/muradpasha2003/arabic-text-check) reads
+the text and the manifests and reports what is wrong with them, in about a second:
+
+```yaml
+- uses: actions/checkout@v5
+- uses: muradpasha2003/arabic-text-check@v1
+  with:
+    fail-on: warning   # the default is none: annotations only
+```
+
+It carries the results below, with the version and the date each one was measured, so a repository
+that declares one of these libraries is told which vectors it fails instead of being told to trust
+a badge. It flags three things in the text itself: presentation forms pasted in from a PDF or a chat
+window, joiners that have nothing to join, and one number written in two digit systems. It does not
+shape anything, and it cannot replace the run above for the implementation you are writing.
+
+The rules were measured against eleven public repositories before shipping; the false positives it
+still has (Quran glyph tables, a shaper's own test fixtures, regex range bounds written as literal
+characters) are written down in its README rather than left to be discovered.
 
 ### Results
 
