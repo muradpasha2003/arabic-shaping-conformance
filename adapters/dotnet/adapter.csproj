@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>arabic-shaping-adapter</AssemblyName>
+    <RootNamespace>Adapter</RootNamespace>
+    <NoWarn>CS0168;CS0219;CS0414;CS0105;CS0169;CS0649</NoWarn>
+    <!--
+      Two ways to point the adapter at your library. Use one of them.
+
+      1. Sources:   dotnet run (project adapters/dotnet) with ShaperSources=../MyLib/Runtime
+      2. Reference: add a ProjectReference to your csproj below and delete the ItemGroup.
+    -->
+    <ShaperSources Condition="'$(ShaperSources)' == ''"></ShaperSources>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ShaperSources)' != ''">
+    <Compile Include="$(ShaperSources)/**/*.cs" Exclude="$(ShaperSources)/obj/**;$(ShaperSources)/bin/**" />
+  </ItemGroup>
+</Project>

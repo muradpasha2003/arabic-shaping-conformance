@@ -29,7 +29,7 @@ It prints a per-category pass count, then every failure with the input, the expe
 the ones you produced, and the rule behind the vector. `--json` gives the same as machine-readable
 output. Exit code is 0 when every non-disputed vector passes, so it drops straight into CI.
 
-Two adapters are included and each is about 40 lines, one in C and one in Python:
+Three adapters are included, each about 40 lines, one in C, one in Python and one in C#:
 
 ```sh
 # the reference implementation
@@ -40,7 +40,15 @@ node run.mjs --adapter "adapters/harf/harf_adapter"
 # an unrelated implementation, as a control
 pip install arabic-reshaper python-bidi
 node run.mjs --adapter "python3 adapters/arabic_reshaper/adapter.py"
+
+# .NET: copy adapters/dotnet next to your library, fill in Shaper.Shape (one method),
+# build once, then point the runner at the built adapter
+dotnet build adapters/dotnet -c Release -p:ShaperSources=../YourLib/Runtime
+node run.mjs --adapter "dotnet adapters/dotnet/bin/Release/net8.0/arabic-shaping-adapter.dll"
 ```
+
+`adapters/python/auto.py` and `adapters/js/auto.mjs` do the same for a package whose API nobody
+told us: they try the names these libraries usually use and report which one answered.
 
 Files arrive from the GitHub web editor without the executable bit, so run the Python adapter
 through `python3` as shown; the C adapter is built, so it runs directly.
