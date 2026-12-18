@@ -4,6 +4,11 @@
     python3 tools/results.py            # rewrite RESULTS.md
     python3 tools/results.py --check    # exit 1 if RESULTS.md is out of date
 
+Exit codes: 0 written or up to date, 1 the file is out of date, 2 nothing could be
+measured here. Code 2 is the important one: an empty table is not a measurement, so
+the generator refuses to write one over the real numbers, and --check reports that it
+could not check rather than that the file is stale.
+
 RESULTS.md is never edited by hand. Every row records the library version, the
 date, and the adapter command that produced it, so anyone can rerun the same row
 and get the same numbers.
@@ -141,14 +146,25 @@ def build():
         "appears here with its command.",
         "",
     ]
-    return "\n".join(lines)
+    return "\n".join(lines), rows, skipped
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="exit 1 if RESULTS.md is out of date")
     args = ap.parse_args()
-    text = build()
+    text, rows, skipped = build()
+    if not rows:
+        # Every implementation was declared and none of them ran. Writing the table now would
+        # replace the published numbers with an empty one, and --check would report a
+        # difference that is this machine's fault, not the file's.
+        verb = "cannot check" if args.check else "refusing to write"
+        print("%s: no implementation in ADAPTERS could be executed here, so there is nothing to "
+              "measure. RESULTS.md was left untouched. Install at least one adapter:" % verb,
+              file=sys.stderr)
+        for name, why, setup in skipped:
+            print("  - %s: %s. Setup: `%s`" % (name, why, setup), file=sys.stderr)
+        return 2
     if args.check:
         current = open(RESULTS, encoding="utf-8").read() if os.path.exists(RESULTS) else ""
         # compare everything except the generated timestamp line

@@ -24,15 +24,27 @@ import sys
 ISOLATED, FINAL, INITIAL, MEDIAL = 0, 1, 2, 3
 
 
-def find_ucd(hint):
-    for d in [hint, "ucd", "/tmp", "."]:
+# Where to look when --ucd is not given: the documented ./ucd, then the two places a checkout
+# or a scratch download tends to leave the files.
+SEARCH = ["ucd", "/tmp", "."]
+
+
+def find_ucd(hint, search=None):
+    # Unicode ships DerivedJoiningType.txt under extracted/, which is the layout the docstring
+    # above and the workflows both use; accept it beside UnicodeData.txt as well.
+    dirs = ([hint] if hint else []) + (SEARCH if search is None else list(search))
+    for d in dirs:
         if not d:
             continue
         u = os.path.join(d, "UnicodeData.txt")
-        j = os.path.join(d, "DerivedJoiningType.txt")
-        if os.path.exists(u) and os.path.exists(j):
-            return d, u, j
-    sys.exit("could not find UnicodeData.txt and DerivedJoiningType.txt; pass --ucd DIR")
+        if not os.path.exists(u):
+            continue
+        for j in (os.path.join(d, "DerivedJoiningType.txt"),
+                  os.path.join(d, "extracted", "DerivedJoiningType.txt")):
+            if os.path.exists(j):
+                return d, u, j
+    sys.exit("could not find UnicodeData.txt and DerivedJoiningType.txt; pass --ucd DIR "
+             "(DerivedJoiningType.txt may sit beside UnicodeData.txt or in extracted/)")
 
 
 def load_ucd(d):
