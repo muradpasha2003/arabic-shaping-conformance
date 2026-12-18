@@ -1,0 +1,54 @@
+name: results table
+
+# The table in RESULTS.md is only worth anything if a machine checks it against a fresh run.
+# This job does exactly that: every adapter installed, then `python3 tools/results.py --check`.
+#
+# Two rules keep it honest and quiet:
+#   - every adapter is pinned to the version RESULTS.md was measured at, so a library release
+#     does not turn this red. Bump a pin only together with a regeneration of the table.
+#   - harf is cloned to ../harf, which is where tools/results.py looks for its version unless
+#     HARF_DIR is set.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  results-table:
+    name: the table matches a fresh run
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: adapters, at the versions in the table
+        run: |
+          git clone --quiet https://github.com/muradpasha2003/harf ../harf
+          git -C ../harf checkout --quiet f866d7b
+          make -C adapters/harf HARF_DIR="$PWD/../harf"
+          npm --prefix adapters/js ci --no-audit --no-fund
+          python3 -m pip install --quiet "arabic-reshaper==3.1.0" "python-bidi==0.6.12"
+
+      - name: the table matches a fresh run
+        run: python3 tools/results.py --check
+
+      - name: the vectors still follow from Unicode's data
+        run: |
+          mkdir -p ucd/extracted
+          curl -sSL -o ucd/UnicodeData.txt https://www.unicode.org/Public/UCD/latest/ucd/UnicodeData.txt
+          curl -sSL -o ucd/extracted/DerivedJoiningType.txt https://www.unicode.org/Public/UCD/latest/ucd/extracted/DerivedJoiningType.txt
+          make check
+
+      - name: the generator refuses to write an empty table
+        run: python3 -m unittest discover -s tests -v
