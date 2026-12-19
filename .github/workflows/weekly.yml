@@ -30,7 +30,11 @@ concurrency:
 
 jobs:
   measure:
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: the bidi table quotes ICU's own result, and the row names the
+    # libicuuc it loaded. 22.04 ships libicuuc.so.70, which is the build bidi/RESULTS.md and the
+    # profile quote. Moving this line changes a published number, so move it together with a
+    # regeneration and a sentence in the profile.
+    runs-on: ubuntu-22.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -55,6 +59,14 @@ jobs:
           mkdir -p ucd/extracted
           curl -sSL -o ucd/UnicodeData.txt https://www.unicode.org/Public/UCD/latest/ucd/UnicodeData.txt
           curl -sSL -o ucd/extracted/DerivedJoiningType.txt https://www.unicode.org/Public/UCD/latest/ucd/extracted/DerivedJoiningType.txt
+
+      - name: ICU, which the bidi table quotes
+        run: |
+          # The engine reports UNSUPPORTED when it cannot load libicuuc, and that used to replace
+          # the ICU row with a line under "Not run". Fail here instead of publishing a table
+          # without it.
+          python3 bidi/engines/icu.py --version
+          test "$(python3 bidi/engines/icu.py --version)" != "UNSUPPORTED"
 
       - name: zig, for the harf WebAssembly build
         run: |
