@@ -18,6 +18,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def load():
+    # reference.py loads the tables when it is imported, so importing it needs a directory with
+    # the two files in it. Give it a scratch one; the tests below pass their own hint anyway.
+    scratch = tempfile.mkdtemp()
+    with open(os.path.join(scratch, "UnicodeData.txt"), "w", encoding="utf-8") as f:
+        f.write("")
+    os.makedirs(os.path.join(scratch, "extracted"))
+    with open(os.path.join(scratch, "extracted", "DerivedJoiningType.txt"), "w", encoding="utf-8") as f:
+        f.write("")
+    os.environ["UCD_DIR"] = scratch
     spec = importlib.util.spec_from_file_location("reference", os.path.join(ROOT, "tools", "reference.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

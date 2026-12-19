@@ -3,6 +3,11 @@
 
     python3 bidi/run_conformance.py              # rewrite bidi/RESULTS.md
     python3 bidi/run_conformance.py --check      # exit 1 if RESULTS.md is stale
+    python3 bidi/run_conformance.py --allow-partial   # write even if an engine could not run
+
+Exit codes: 0 written or up to date, 1 the file is stale, 2 an engine could not run here. Code 2
+exists because a missing engine used to replace its row with a line under "Not run", silently:
+the ICU row disappeared that way, and the profile kept citing a number the table no longer held.
     python3 bidi/run_conformance.py --limit 500  # quick pass
 
 The test file is Unicode's BidiCharacterTest.txt, the official conformance data
@@ -233,7 +238,29 @@ def build(cases, version, date):
         "UAX #9: the file does not cover every case, only every case it lists.",
         "",
     ]
-    return "\n".join(lines)
+    return "\n".join(lines), rows, skipped
+
+
+def partial_guard(rows, skipped, allow_partial):
+    """Return 2 and explain when a run here would quietly drop a row; 0 when it may write.
+
+    A row that silently becomes "Not run" is worse than a failed run: the number the page and the
+    profile quote disappears from the evidence without anyone deciding to drop it. That is how the
+    ICU row went missing.
+    """
+    if not rows:
+        print("refusing to write: no engine could run here, so the table would be empty.",
+              file=sys.stderr)
+        return 2
+    if skipped and not allow_partial:
+        print("refusing to write: %d of %d engines could not run here, so their rows would be "
+              "replaced by a line under \"Not run\". Nothing was written. Install them, or pass "
+              "--allow-partial if dropping them is what you mean:"
+              % (len(skipped), len(skipped) + len(rows)), file=sys.stderr)
+        for engine, why in skipped:
+            print("  - %s: %s. Setup: `%s`" % (engine["name"], why, engine["setup"]), file=sys.stderr)
+        return 2
+    return 0
 
 
 def main():
@@ -241,6 +268,8 @@ def main():
     ap.add_argument("--test-file", default=CACHE)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--allow-partial", action="store_true",
+                    help="write the table even though an engine could not run here")
     args = ap.parse_args()
 
     path = args.test_file
@@ -252,7 +281,10 @@ def main():
     cases, version, date = load_cases(path)
     if args.limit:
         cases = cases[:args.limit]
-    text = build(cases, version, date)
+    text, rows, skipped = build(cases, version, date)
+    blocked = partial_guard(rows, skipped, args.allow_partial)
+    if blocked:
+        return blocked
 
     if args.check:
         current = open(RESULTS, encoding="utf-8").read() if os.path.exists(RESULTS) else ""
