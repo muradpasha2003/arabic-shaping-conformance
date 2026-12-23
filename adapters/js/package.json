@@ -4,7 +4,7 @@
   "type": "module",
   "description": "JavaScript shaping adapters for the conformance vectors. Each one is the same three lines of glue around a different library.",
   "dependencies": {
-    "arabic-persian-reshaper": "1.1.0",
+    "arabic-persian-reshaper": "1.1.2",
     "arabic-reshaper": "1.1.0",
     "naqqash": "0.2.0"
   }
