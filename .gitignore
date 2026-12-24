@@ -1,5 +1,4 @@
 adapters/harf/harf_adapter
-ucd/
 __pycache__/
 *.pyc
 bidi/.cache/
