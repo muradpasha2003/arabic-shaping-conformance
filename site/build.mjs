@@ -36,6 +36,11 @@ const ucdDir = path.resolve(arg('ucd', process.env.UCD_DIR || path.join(kitDir, 
 const harfDir = path.resolve(arg('harf', process.env.HARF_DIR || path.join(kitDir, '..', 'harf')));
 const zig = arg('zig', process.env.ZIG || 'zig');
 const skipWasm = argv.includes('--skip-wasm');
+// --check-only runs the one check that decides whether the page may ship: the counts
+// derived from the vectors against the counts RESULTS.md publishes. Nothing is built
+// and nothing is written, so it is cheap enough to run on every push. It reads the
+// committed site/dist/harf.wasm, which is the file the page actually ships.
+const checkOnly = argv.includes('--check-only');
 
 const read = (p) => fs.readFileSync(p, 'utf8');
 const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
@@ -484,8 +489,10 @@ function readWeekly() {
 /* ---------- 9. assemble ---------- */
 
 function main() {
-  fs.rmSync(distDir, { recursive: true, force: true });
-  fs.mkdirSync(distDir, { recursive: true });
+  if (!checkOnly) {
+    fs.rmSync(distDir, { recursive: true, force: true });
+    fs.mkdirSync(distDir, { recursive: true });
+  }
 
   const vectors = JSON.parse(read(path.join(kitDir, 'vectors', 'vectors.json')));
   const ucd = buildUcd();
@@ -507,11 +514,11 @@ function main() {
   const results = parseResultsMd(path.join(kitDir, 'RESULTS.md'));
   const bidiResults = parseBidiResults(path.join(kitDir, 'bidi', 'RESULTS.md'));
   const scope = readScope();
-  const wasm = skipWasm
-    ? { built: false, note: 'built earlier; see the command in site/README.md' }
+  const wasm = skipWasm || checkOnly
+    ? { built: false, note: checkOnly ? 'not built in --check-only' : 'built earlier; see the command in site/README.md' }
     : buildWasm();
-  const recorded = recordPython(examples);
-  const versions = bundleVendor();
+  const recorded = checkOnly ? { rows: [] } : recordPython(examples);
+  const versions = checkOnly ? {} : bundleVendor();
 
   const weekly = readWeekly();
   const derived = deriveVectorScores(vectors, reference, results);
@@ -520,6 +527,13 @@ function main() {
     for (const p of derived.problems) console.error('  - ' + p);
     console.error('Regenerate the table (python3 tools/results.py) or fix the page; not shipping a badge that contradicts it.');
     process.exit(1);
+  }
+  if (checkOnly) {
+    const checkedIds = Object.keys(derived.scores);
+    console.log(`reference port: ${vectors.vectors.length - mismatches.length}/${vectors.vectors.length} expected values reproduced`);
+    console.log(`vector counts derived for ${checkedIds.length} implementations and checked against RESULTS.md: ${checkedIds.map((id) => `${id} ${derived.scores[id].shape.pass}+${(derived.scores[id].order || { pass: 0 }).pass}`).join(', ')}`);
+    console.log('check-only: the page and RESULTS.md agree; nothing was built or written');
+    return;
   }
 
   let kitCommit = '';
