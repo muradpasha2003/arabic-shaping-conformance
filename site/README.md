@@ -47,14 +47,15 @@ Nothing is typed in by hand and nothing is fetched at runtime from another host.
 The output in `dist/` is plain static files with relative paths, so it works at a domain root or
 in a subdirectory. Two free routes, both static:
 
-**GitHub Pages**, from a `gh-pages` branch. The repository is public, Pages is free for public
-repositories, and pushing needs no new account:
+**GitHub Pages**, from the `pages` workflow. The repository is public, Pages is free for public
+repositories, and deploying needs no new account: `pages.yml` uploads `site/dist` and deploys it
+whenever `site/dist` changes on `main`. The repository's Pages source is set to "GitHub Actions",
+so there is no branch to push to:
 
 ```sh
 node build.mjs
 git add site/dist && git commit -m "Build the site"
-git subtree push --prefix site/dist origin gh-pages
-# then: repository settings -> Pages -> deploy from branch gh-pages, / (root)
+git push
 ```
 
 The URL is then `https://muradpasha2003.github.io/arabic-shaping-conformance/`, which is a
