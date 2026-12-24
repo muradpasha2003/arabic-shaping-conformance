@@ -1,0 +1,38 @@
+name: refresh ucd
+
+# Refreshing the Unicode data is a deliberate act, so this runs only when someone asks.
+# Every other workflow reads ucd/ from the tree; this is the one path that goes to the
+# network for it, and it fails loudly on a bad URL instead of committing an error page.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Unicode version to fetch, for example 18.0.0"
+        required: true
+        default: "18.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: download
+        run: sh tools/refresh-ucd.sh "${{ inputs.version }}"
+
+      - name: commit if it changed
+        run: |
+          git config user.name "Murad"
+          git config user.email "murad.pasha.2003@gmail.com"
+          git add ucd/UnicodeData.txt ucd/extracted/DerivedJoiningType.txt
+          if git diff --cached --quiet; then
+            echo "ucd/ is already Unicode ${{ inputs.version }}; nothing to commit"
+            exit 0
+          fi
+          git commit -m "ucd: Unicode ${{ inputs.version }}"
+          git push
