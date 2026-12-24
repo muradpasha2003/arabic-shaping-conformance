@@ -2,8 +2,9 @@ name: weekly conformance
 
 # Tests every library we track, and every package the census can find that
 # claims to shape Arabic text, against the vectors; rewrites results/, rebuilds
-# the site and publishes it. The numbers on the page are only ever produced
-# here, so a row always carries the version it was measured at and the date.
+# the site and commits it, which is what triggers pages.yml to deploy. The
+# numbers on the page are only ever produced here, so a row always carries the
+# version it was measured at and the date.
 #
 # A failed run used to leave last week's numbers on the page and nothing
 # anywhere else. Now a failure opens an issue on this repository, or comments
@@ -21,8 +22,7 @@ on:
         default: false
 
 permissions:
-  contents: write
-  issues: write
+  contents: read
 
 concurrency:
   group: weekly-conformance
@@ -36,6 +36,11 @@ jobs:
     # regeneration and a sentence in the profile.
     runs-on: ubuntu-22.04
     timeout-minutes: 120
+    # The commit step pushes the results and the recovery step closes the failure
+    # issue. Nothing else in this job needs to write.
+    permissions:
+      contents: write
+      issues: write
     steps:
       - uses: actions/checkout@v4
 
@@ -106,14 +111,6 @@ jobs:
             git commit -m "Weekly conformance: $(date -u +%Y-%m-%d)"
             git push
           fi
-
-      - name: publish the site
-        run: |
-          cd site/dist
-          git init -q -b gh-pages
-          git add -A
-          git -c user.name="Murad" -c user.email="murad.pasha.2003@gmail.com" commit -qm "Publish the site from site/dist"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:gh-pages
 
       - name: close the failure issue if this run recovered
         env:
