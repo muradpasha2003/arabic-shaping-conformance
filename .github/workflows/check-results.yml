@@ -1,0 +1,59 @@
+name: check results
+
+# The page must not publish a number that RESULTS.md contradicts. The weekly job
+# already refuses to build when the two disagree, but it only runs on Mondays, so a
+# drifted dependency pin or a hand-edited table can sit on main for a week. This runs
+# the same comparison on every push that could move either side, in about a minute,
+# and fails with the same message the build prints.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "results/**"
+      - "tools/**"
+      - "vectors/**"
+      - "RESULTS.md"
+      - "bidi/RESULTS.md"
+      - ".github/workflows/check-results.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-results-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  results:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # The same Node the weekly job builds with, so the two cannot disagree.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      # Clean every time: a node_modules left behind by another run would let a wrong
+      # pin pass here and fail on Monday.
+      - name: dependencies
+        working-directory: site
+        run: npm ci --no-audit --no-fund
+
+      # The comparison needs the reference port, which is built from these two Unicode
+      # files. Same URLs and same files the weekly job fetches, about 2 MB.
+      - name: Unicode data files
+        run: |
+          mkdir -p ucd/extracted
+          curl -sSfL -o ucd/UnicodeData.txt https://www.unicode.org/Public/UCD/latest/ucd/UnicodeData.txt
+          curl -sSfL -o ucd/extracted/DerivedJoiningType.txt https://www.unicode.org/Public/UCD/latest/ucd/extracted/DerivedJoiningType.txt
+
+      - name: the page and RESULTS.md must agree
+        timeout-minutes: 5
+        run: node site/build.mjs --check-only --ucd ucd
