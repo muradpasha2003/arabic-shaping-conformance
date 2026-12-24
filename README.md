@@ -8,8 +8,9 @@ constrained systems: turning logical-order code points into Unicode presentation
 `tools/reference.py`, never copied from an implementation, and the derivation is rechecked against
 the current UCD on every change.
 
-## Three ways in
+## Ways in
 
+- **You just want to see it** → [the live page](https://muradpasha2003.github.io/arabic-shaping-conformance/): type Arabic, see the code points each implementation returns next to the answer it should have returned. Everything runs in the browser; nothing you type leaves it.
 - **Your Arabic renders wrong and you want to know whose fault it is** → [check your implementation](#check-your-implementation)
 - **You are writing the shaping code** → [the vectors and the rules](#the-vectors)
 - **You need Arabic on a device with no renderer** → [harf](#need-shaping-on-a-device)
