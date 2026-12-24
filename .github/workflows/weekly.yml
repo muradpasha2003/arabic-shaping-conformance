@@ -59,12 +59,6 @@ jobs:
           echo "This step exists so the failure issue can be tested instead of assumed."
           exit 1
 
-      - name: Unicode data files
-        run: |
-          mkdir -p ucd/extracted
-          curl -sSL -o ucd/UnicodeData.txt https://www.unicode.org/Public/UCD/latest/ucd/UnicodeData.txt
-          curl -sSL -o ucd/extracted/DerivedJoiningType.txt https://www.unicode.org/Public/UCD/latest/ucd/extracted/DerivedJoiningType.txt
-
       - name: ICU, which the bidi table quotes
         run: |
           # The engine reports UNSUPPORTED when it cannot load libicuuc, and that used to replace
