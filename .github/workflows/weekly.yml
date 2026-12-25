@@ -124,7 +124,9 @@ jobs:
           fi
 
   report-failure:
-    needs: measure
+    # Both jobs, so a deploy that fails is reported too: a page that never
+    # published is as invisible as one showing last week's numbers.
+    needs: [measure, deploy]
     if: failure()
     runs-on: ubuntu-latest
     permissions:
