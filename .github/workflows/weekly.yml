@@ -2,9 +2,14 @@ name: weekly conformance
 
 # Tests every library we track, and every package the census can find that
 # claims to shape Arabic text, against the vectors; rewrites results/, rebuilds
-# the site and commits it, which is what triggers pages.yml to deploy. The
+# the site, commits it, and deploys it from this same run. The
 # numbers on the page are only ever produced here, so a row always carries the
 # version it was measured at and the date.
+#
+# The commit below is pushed with GITHUB_TOKEN, and GitHub does not start a
+# workflow for a push made with that token, so pages.yml never fired for it and
+# the page stayed a week behind. The deploy job at the end of this file publishes
+# the commit this run pushed, instead of waiting for a trigger that never fires.
 #
 # A failed run used to leave last week's numbers on the page and nothing
 # anywhere else. Now a failure opens an issue on this repository, or comments
@@ -160,3 +165,34 @@ jobs:
           else
             gh issue create --title "Weekly conformance run failed" --label weekly-failure --body "$body"
           fi
+
+  deploy:
+    # See the note at the top of this file: pages.yml does not run for the push
+    # the measure job makes, so this run deploys its own result.
+    needs: measure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # Same group as pages.yml, so a push-triggered deploy and this one queue
+    # instead of racing.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # The measure job pushed the commit this deploy must publish, and a
+      # scheduled run checks out the commit it started on, so ask for main.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
