@@ -500,14 +500,14 @@ function renderWeekly() {
   }
   if (bidiCensus.length) {
     out.push(`<details class="vectors"><summary><span class="badge na">${bidiCensus.length} bidi packages the shaping vectors cannot measure</span></summary>`);
-    out.push(`<p class="tiny">The 37 vectors test shaping. They cannot measure a bidi engine, which is what these packages claim to be, so they are listed rather than scored. Bidi is measured against Unicode's own conformance file, in the table below and in <a href="https://github.com/muradpasha2003/arabic-shaping-conformance/blob/main/bidi/RESULTS.md">bidi/RESULTS.md</a>.</p>`);
+    out.push(`<p class="tiny">The 37 vectors test shaping. They cannot measure a bidi engine, which is what these packages claim to be, so they are listed rather than scored. Bidi is measured against Unicode's own conformance file, in the table below and in <a href="https://github.com/divan-eg/arabic-shaping-conformance/blob/main/bidi/RESULTS.md">bidi/RESULTS.md</a>.</p>`);
     out.push(table(['Package', 'Registry', 'Claim'],
       [...bidiCensus].sort((a, b) => a.name.localeCompare(b.name)).map((c) => `<tr><td class="impl-cell">${esc(c.name)}</td><td>${esc(c.registry)}</td><td>${esc(c.summary || '')}</td></tr>`).join('')));
     out.push('</details>');
   }
 
   out.push("<h3>Bidi: Unicode's own conformance file</h3>");
-  out.push(`<p>The two bases are not comparable with each other: one measures the resolved embedding levels an engine produces, the other measures visual order, because that engine exposes no levels. The basis is named in the row; the full table is <a href="https://github.com/muradpasha2003/arabic-shaping-conformance/blob/main/bidi/RESULTS.md">bidi/RESULTS.md</a>.</p>`);
+  out.push(`<p>The two bases are not comparable with each other: one measures the resolved embedding levels an engine produces, the other measures visual order, because that engine exposes no levels. The basis is named in the row; the full table is <a href="https://github.com/divan-eg/arabic-shaping-conformance/blob/main/bidi/RESULTS.md">bidi/RESULTS.md</a>.</p>`);
   out.push(table(['Engine', 'Version', 'Basis', 'Mismatches', 'Cases'],
     bidi.filter((r) => r.status === 'tested').map((r) => `<tr><td class="impl-cell">${esc(r.library)}</td><td><code>${esc(r.version)}</code></td><td>${esc(r.basis || '')}</td><td><span class="num">${r.mismatches}</span></td><td><span class="num">${r.cases}</span></td></tr>`).join('')));
 
@@ -545,7 +545,7 @@ function renderRepro() {
 
 function renderFooter() {
   const kit = DATA.kit;
-  $('#footer-links').innerHTML = `Vectors, runner and adapters: <a href="${esc(kit.repo)}">${esc(kit.repo.replace('https://', ''))}</a>. harf, the C implementation these vectors were built against, is at <a href="https://github.com/muradpasha2003/harf">github.com/muradpasha2003/harf</a>.`;
+  $('#footer-links').innerHTML = `Vectors, runner and adapters: <a href="${esc(kit.repo)}">${esc(kit.repo.replace('https://', ''))}</a>. harf, the C implementation these vectors were built against, is at <a href="https://github.com/divan-eg/harf">github.com/divan-eg/harf</a>.`;
   $('#footer-privacy').textContent =
     'No analytics, no trackers, no third-party requests, no fonts loaded from anywhere but your own device. The only files this page fetches are the ones in its own directory.';
   const v = DATA.versions || {};
