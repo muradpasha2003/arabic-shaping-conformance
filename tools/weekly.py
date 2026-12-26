@@ -37,7 +37,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HISTORY = os.path.join(ROOT, "results", "weekly.jsonl")
 CENSUS = os.path.join(ROOT, "results", "census.json")
 WEEKLY = os.path.join(ROOT, "results", "WEEKLY.md")
-HARF_REPO = "https://github.com/muradpasha2003/harf"
+HARF_REPO = "https://github.com/divan-eg/harf"
 NPM = "https://registry.npmjs.org/{}/latest"
 PYPI = "https://pypi.org/pypi/{}/json"
 
