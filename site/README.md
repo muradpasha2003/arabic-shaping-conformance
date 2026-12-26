@@ -58,7 +58,7 @@ git add site/dist && git commit -m "Build the site"
 git push
 ```
 
-The URL is then `https://muradpasha2003.github.io/arabic-shaping-conformance/`, which is a
+The URL is then `https://divan-eg.github.io/arabic-shaping-conformance/`, which is a
 subdirectory, so every path in `dist/` stays relative.
 
 **Cloudflare Pages**, by direct upload, which needs an API token for the account:
