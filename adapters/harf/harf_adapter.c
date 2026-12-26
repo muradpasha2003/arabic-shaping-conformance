@@ -1,4 +1,4 @@
-/* harf_adapter.c - conformance adapter for harf (https://github.com/muradpasha2003/harf)
+/* harf_adapter.c - conformance adapter for harf (https://github.com/divan-eg/harf)
  *
  * Reads "<mode> <hex code point>..." lines on stdin, writes one line per input
  * with the shaped (or shaped and reordered) code points as hex.
