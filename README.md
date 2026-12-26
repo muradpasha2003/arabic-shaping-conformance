@@ -10,7 +10,7 @@ the current UCD on every change.
 
 ## Ways in
 
-- **You just want to see it** → [the live page](https://muradpasha2003.github.io/arabic-shaping-conformance/): type Arabic, see the code points each implementation returns next to the answer it should have returned. Everything runs in the browser; nothing you type leaves it.
+- **You just want to see it** → [the live page](https://divan-eg.github.io/arabic-shaping-conformance/): type Arabic, see the code points each implementation returns next to the answer it should have returned. Everything runs in the browser; nothing you type leaves it.
 - **Your Arabic renders wrong and you want to know whose fault it is** → [check your implementation](#check-your-implementation)
 - **You are writing the shaping code** → [the vectors and the rules](#the-vectors)
 - **You need Arabic on a device with no renderer** → [harf](#need-shaping-on-a-device)
@@ -34,7 +34,7 @@ Three adapters are included, each about 40 lines, one in C, one in Python and on
 
 ```sh
 # the reference implementation
-git clone https://github.com/muradpasha2003/harf
+git clone https://github.com/divan-eg/harf
 make -C adapters/harf HARF_DIR=$PWD/harf
 node run.mjs --adapter "adapters/harf/harf_adapter"
 
@@ -57,12 +57,12 @@ through `python3` as shown; the C adapter is built, so it runs directly.
 ### In CI, without running your code
 
 An adapter needs your implementation to run. If what you want is a check on a repository that
-contains Arabic, [`arabic-text-check`](https://github.com/muradpasha2003/arabic-text-check) reads
+contains Arabic, [`arabic-text-check`](https://github.com/divan-eg/arabic-text-check) reads
 the text and the manifests and reports what is wrong with them, in about a second:
 
 ```yaml
 - uses: actions/checkout@v5
-- uses: muradpasha2003/arabic-text-check@v1
+- uses: divan-eg/arabic-text-check@v1
   with:
     fail-on: warning   # the default is none: annotations only
 ```
@@ -181,7 +181,7 @@ harf 0.1.0 scored 31 of the 36 vectors in the set at the time, and the failures 
 
 ## Need shaping on a device
 
-[harf](https://github.com/muradpasha2003/harf) is the implementation these vectors were built
+[harf](https://github.com/divan-eg/harf) is the implementation these vectors were built
 against: Arabic shaping and one-line bidi in C99, no dependencies, no malloc, about 6.3 KB of flash.
 It passes all 37 vectors, and the command that shows it is two lines above.
 
