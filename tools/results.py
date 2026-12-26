@@ -33,7 +33,7 @@ ADAPTERS = [
         "name": "harf",
         "run": "adapters/harf/harf_adapter",
         "version": "git -C ${HARF_DIR:-../harf} describe --tags --always 2>/dev/null",
-        "setup": "git clone https://github.com/muradpasha2003/harf && make -C adapters/harf HARF_DIR=$PWD/harf",
+        "setup": "git clone https://github.com/divan-eg/harf && make -C adapters/harf HARF_DIR=$PWD/harf",
         "notes": "C, no malloc; the reference implementation",
     },
     {
