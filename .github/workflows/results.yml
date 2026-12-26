@@ -34,7 +34,7 @@ jobs:
 
       - name: adapters, at the versions in the table
         run: |
-          git clone --quiet https://github.com/muradpasha2003/harf ../harf
+          git clone --quiet https://github.com/divan-eg/harf ../harf
           git -C ../harf checkout --quiet f866d7b
           make -C adapters/harf HARF_DIR="$PWD/../harf"
           npm --prefix adapters/js ci --no-audit --no-fund
