@@ -541,7 +541,7 @@ function main() {
 
   const data = {
     built: now,
-    kit: { repo: 'https://github.com/muradpasha2003/arabic-shaping-conformance', commit: kitCommit, vectors: vectors.vectors.length, unicode_version: vectors.unicode_version },
+    kit: { repo: 'https://github.com/divan-eg/arabic-shaping-conformance', commit: kitCommit, vectors: vectors.vectors.length, unicode_version: vectors.unicode_version },
     scope,
     examples,
     vectors: vectors.vectors,
